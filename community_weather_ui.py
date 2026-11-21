@@ -45,7 +45,7 @@ CSS = """
   .report-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:0;margin:0;padding:0}
   .report-choice{position:relative;display:flex!important;align-items:center;gap:8px;margin:0!important;padding:10px!important;
     border:1px solid #c8d7ca;border-radius:10px;background:#fff;color:#34483a;cursor:pointer;font-size:12px}
-  .report-choice:last-child{grid-column:span 2}.report-choice input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+  .report-choice input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
   .report-choice:has(input:checked){border-color:#29694a;background:#eaf4ec;box-shadow:inset 0 0 0 1px #29694a}
   .report-choice:has(input:focus-visible){outline:2px solid #29694a;outline-offset:2px}
   .report-choice i{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#edf3ef;
@@ -84,7 +84,8 @@ CSS = """
     background:#b66629;color:white;box-shadow:0 1px 7px #1d292966;font:700 16px system-ui;transform:rotate(-8deg)}
   .report-placement-icon.is-moving .report-pin{box-shadow:0 0 0 4px #e6ad55,0 2px 10px #1d292966}
   .report-pin.ice{background:#477e99}.report-pin.snow{background:#667e9b}.report-pin.water{background:#427c9b}
-  .report-pin.accident{background:#aa4c39}
+  .report-pin.accident{background:#aa4c39}.report-pin.other{background:#59645e}
+  .report-pin.pending{width:34px;height:34px;font-size:22px}
   .community-map-popup{position:absolute;padding-bottom:10px;text-align:left}
   .community-map-popup .leaflet-popup-content-wrapper{background:#fbfcf8;border:1px solid #c9d5ca;
     border-radius:12px;box-shadow:0 4px 18px #18202638;padding:1px}
@@ -128,7 +129,7 @@ HTML = """
             <label class="report-choice"><input type="radio" name="report-condition" value="snow"><i>✳</i> Snow / slush</label>
             <label class="report-choice"><input type="radio" name="report-condition" value="debris"><i>◆</i> Rock / debris</label>
             <label class="report-choice"><input type="radio" name="report-condition" value="accident"><i>⚠</i> Accident / crash</label>
-            <label class="report-choice"><input type="radio" name="report-condition" value="other"><i>!</i> Other road hazard</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="other"><i>!</i> Other hazard</label>
           </fieldset></div>
         <div class="report-section report-location-section" id="report-location-section"><span class="report-section-title">2 · Place the pin</span>
           <button class="report-pick" type="button" id="report-pick">⌖ &nbsp;Pick location on map</button>
@@ -176,6 +177,8 @@ JS = r"""
       const locationButton = document.getElementById('report-pick');
       const labels = {ice:'Ice or black ice',water:'Water across road',snow:'Snow or slush',
         debris:'Rock or debris',accident:'Accident or crash',other:'Other road hazard'};
+      const symbols = {ice:'❄',water:'≈',snow:'✳',debris:'◆',accident:'⚠',other:'!'};
+      const categoryIcon = (category, pending=false) => `<span class="report-pin ${escape(category)}${pending ? ' pending' : ''}" aria-hidden="true">${symbols[category] || '!'}</span>`;
       L.DomEvent.disableClickPropagation(panel);
       L.DomEvent.disableScrollPropagation(panel);
       L.DomEvent.disableClickPropagation(picker);
@@ -264,9 +267,10 @@ JS = r"""
           layer.clearLayers();
           renderMine(data.reports || []);
           for (const report of data.reports || []) {
-            const icon = L.divIcon({className:'',html:`<span class="report-pin ${escape(report.category)}">!</span>`,
+            const icon = L.divIcon({className:'',html:categoryIcon(report.category),
               iconSize:[30,30],iconAnchor:[15,15]});
-            const marker = L.marker([report.latitude,report.longitude], {icon, zIndexOffset:350});
+            const marker = L.marker([report.latitude,report.longitude], {icon, zIndexOffset:350,
+              title:`${labels[report.category] || 'Road condition'} community report`});
             const popup = document.createElement('div'); popup.className = 'community-popup';
             popup.innerHTML = `<strong>${escape(labels[report.category] || 'Road condition')}</strong>`
               + `<small>Community · unverified · Seen ${escape(time(report.observed_at))}</small>`
@@ -340,12 +344,18 @@ JS = r"""
       document.getElementById('report-picker-cancel').addEventListener('click', () => {
         picking = false; picker.hidden = true; panel.hidden = false;
       });
+      function placementIcon(category) {
+        return L.divIcon({className:'report-placement-icon',html:categoryIcon(category,true),
+          iconSize:[38,38],iconAnchor:[19,19]});
+      }
+      panel.querySelectorAll('input[name="report-condition"]').forEach(input => {
+        input.addEventListener('change', () => { if (pin) pin.setIcon(placementIcon(input.value)); });
+      });
       function placePin(latlng) {
         selected = latlng;
         if (pin) map.removeLayer(pin);
-        pin = L.marker(selected,{draggable:true,icon:L.divIcon({className:'report-placement-icon',
-          html:'<span class="report-pin" style="width:34px;height:34px;font-size:22px">!</span>',
-          iconSize:[38,38],iconAnchor:[19,19]})}).addTo(map);
+        const category = panel.querySelector('input[name="report-condition"]:checked').value;
+        pin = L.marker(selected,{draggable:true,icon:placementIcon(category)}).addTo(map);
         pin.on('click', event => {
           event.originalEvent?.stopPropagation();
           if (!panel.hidden) beginPicking();

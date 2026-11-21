@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.353 - 2026-11-21
+
+- Keep all six community report conditions in an even two-column grid on phones; shorten the Other choice label to fit.
+- Show each condition's own symbol on its temporary and posted map pins, and update the temporary pin when the condition changes.
+- No schema migration or reauthentication is required.
+
 ### 0.1.352 - 2026-11-21
 
 - Highlight and nudge the location step, scroll it into view, and focus its map picker when a road report is submitted without a pin.
