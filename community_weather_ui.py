@@ -78,9 +78,21 @@ CSS = """
     background:#b66629;color:white;box-shadow:0 1px 7px #1d292966;font:700 16px system-ui;transform:rotate(-8deg)}
   .report-placement-icon.is-moving .report-pin{box-shadow:0 0 0 4px #e6ad55,0 2px 10px #1d292966}
   .report-pin.ice{background:#477e99}.report-pin.snow{background:#667e9b}.report-pin.water{background:#427c9b}
-  .community-popup{font:12px/1.45 system-ui;min-width:170px}.community-popup strong{font-size:14px}
-  .community-popup small{display:block;color:#68746b;margin:4px 0}.community-popup button{margin-top:6px;padding:7px 9px;
-    border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font-weight:700;cursor:pointer}
+  .community-map-popup{position:absolute;padding-bottom:10px;text-align:left}
+  .community-map-popup .leaflet-popup-content-wrapper{background:#fbfcf8;border:1px solid #c9d5ca;
+    border-radius:12px;box-shadow:0 4px 18px #18202638;padding:1px}
+  .community-map-popup .leaflet-popup-content{width:230px!important;max-width:calc(100vw - 84px);
+    margin:13px 29px 13px 14px}
+  .community-map-popup .leaflet-popup-close-button{position:absolute;top:5px;right:7px;width:24px;height:24px;
+    color:#596253;text-align:center;text-decoration:none;font:20px/24px sans-serif}
+  .community-map-popup .leaflet-popup-tip-container{position:absolute;bottom:0;left:50%;margin-left:-10px;
+    width:20px;height:11px;overflow:hidden;pointer-events:none}
+  .community-map-popup .leaflet-popup-tip{width:12px;height:12px;margin:-6px auto 0;transform:rotate(45deg);
+    background:#fbfcf8;border:1px solid #c9d5ca}
+  .community-popup{color:#35433a;font:12px/1.45 system-ui}.community-popup strong{display:block;padding-right:10px;
+    color:#273b2e;font-size:14px;line-height:1.3}
+  .community-popup small{display:block;color:#68746b;margin:5px 0}.community-popup button{margin-top:7px;padding:8px 10px;
+    border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font:700 12px system-ui;cursor:pointer}
   @media(max-width:700px){.report-open{right:58px}.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
 """
@@ -267,7 +279,9 @@ JS = r"""
                 } catch (error) { action.textContent = error.message; }
               });
             }
-            popup.appendChild(action); marker.bindPopup(popup); layer.addLayer(marker);
+            popup.appendChild(action);
+            marker.bindPopup(popup, {className:'community-map-popup', maxWidth:280});
+            layer.addLayer(marker);
           }
         } catch (_) { /* Keep the last successfully loaded set until the next poll. */ }
       }

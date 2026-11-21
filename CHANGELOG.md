@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.351 - 2026-11-21
+
+- Render community road-report popups as bounded map cards with an opaque surface, readable spacing, a correctly positioned close control, and a matching action button on phones and desktop.
+- No schema migration or reauthentication is required.
+
 ### 0.1.350 - 2026-11-21
 
 - Add a separate dismiss button to the modeled freezing caution. Remember dismissal for six hours per region, and show the caution again when its status changes or a new freezing period follows a clear interval.
