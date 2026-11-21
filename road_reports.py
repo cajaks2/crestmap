@@ -1,7 +1,9 @@
 """Short-lived, clearly labeled community road-condition reports."""
 
 import datetime as dt
+import hashlib
 import math
+import secrets
 
 from comments import client_ip_from_headers, hash_ip, placeholder, strip_html, is_postgres
 from geo_bounds import coordinates_in_region_bounds
@@ -45,6 +47,7 @@ def ensure_schema(conn):
                 duration_hours INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active',
                 ip_hash TEXT,
+                delete_token_hash TEXT,
                 user_agent TEXT
             )
         """)
@@ -72,6 +75,7 @@ def ensure_schema(conn):
                 duration_hours INTEGER NOT NULL,
                 status TEXT NOT NULL DEFAULT 'active',
                 ip_hash TEXT,
+                delete_token_hash TEXT,
                 user_agent TEXT
             );
             CREATE TABLE IF NOT EXISTS road_report_confirmations (
@@ -81,6 +85,10 @@ def ensure_schema(conn):
                 PRIMARY KEY (report_id, ip_hash)
             );
         """)
+    if is_postgres(conn):
+        conn.execute("ALTER TABLE road_reports ADD COLUMN IF NOT EXISTS delete_token_hash TEXT")
+    elif not any(row["name"] == "delete_token_hash" for row in conn.execute("PRAGMA table_info(road_reports)")):
+        conn.execute("ALTER TABLE road_reports ADD COLUMN delete_token_hash TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_road_reports_active ON road_reports(region, status, expires_at)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_road_reports_rate ON road_reports(ip_hash, created_at)")
     conn.commit()
@@ -187,12 +195,15 @@ def submit_report(conn, payload, headers, client_host="", now=None):
     _rate_limit(conn, ip_hash, created)
     observed = created - dt.timedelta(minutes=observed_minutes)
     expires = observed + dt.timedelta(hours=duration)
+    delete_token = secrets.token_urlsafe(32)
+    delete_token_hash = hashlib.sha256(delete_token.encode("utf-8")).hexdigest()
     ph = placeholder(conn)
     params = (region, category, location_note, note, latitude, longitude,
-              _iso(observed), _iso(created), _iso(expires), duration, ip_hash, user_agent)
+              _iso(observed), _iso(created), _iso(expires), duration, ip_hash,
+              delete_token_hash, user_agent)
     sql = f"""
         INSERT INTO road_reports (region, category, location_note, note, latitude, longitude,
-            observed_at, created_at, expires_at, duration_hours, ip_hash, user_agent)
+            observed_at, created_at, expires_at, duration_hours, ip_hash, delete_token_hash, user_agent)
         VALUES ({', '.join([ph] * len(params))})
     """
     if is_postgres(conn):
@@ -200,7 +211,25 @@ def submit_report(conn, payload, headers, client_host="", now=None):
     else:
         report_id = conn.execute(sql, params).lastrowid
     rows = list_active_reports(conn, region, now=created)
-    return next(row for row in rows if row["id"] == report_id)
+    return {**next(row for row in rows if row["id"] == report_id), "delete_token": delete_token}
+
+
+def remove_report(conn, report_id, delete_token):
+    """Remove a report from the public map with its one-time private owner key."""
+    if not isinstance(delete_token, str) or len(delete_token) > 200:
+        raise RoadReportError("This browser cannot remove that report.", "not_owner")
+    token_hash = hashlib.sha256(delete_token.encode("utf-8")).hexdigest()
+    ph = placeholder(conn)
+    row = conn.execute(
+        f"SELECT delete_token_hash FROM road_reports WHERE id = {ph} AND status = 'active'",
+        (report_id,),
+    ).fetchone()
+    if not row or not row["delete_token_hash"] or not secrets.compare_digest(row["delete_token_hash"], token_hash):
+        raise RoadReportError("This browser cannot remove that report.", "not_owner")
+    conn.execute(
+        f"UPDATE road_reports SET status = 'removed', location_note = NULL, note = NULL, "
+        f"delete_token_hash = NULL WHERE id = {ph}", (report_id,),
+    )
 
 
 def confirm_report(conn, report_id, headers, client_host="", now=None):
@@ -245,3 +274,8 @@ def moderation_rows(conn, limit=100):
 def hide_report(conn, report_id):
     ph = placeholder(conn)
     conn.execute(f"UPDATE road_reports SET status = 'hidden' WHERE id = {ph}", (report_id,))
+
+
+def delete_report_admin(conn, report_id):
+    ph = placeholder(conn)
+    conn.execute(f"DELETE FROM road_reports WHERE id = {ph}", (report_id,))

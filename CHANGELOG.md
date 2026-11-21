@@ -11,6 +11,13 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.347 - 2026-11-21
+
+- Keep the freezing caution visible when modeled road-location air temperatures were at or below 32°F within the past six hours, even after current air temperatures rise. The warning remains explicitly about possible lingering ice, not measured pavement conditions.
+- Redesign the community report form with condition choices and a separate map pin placement step. Keep the map visible while placing and dragging the pin, then confirm the spot before returning to the form.
+- Let a submitting browser remove its own active reports with a private report key. Add a My reports view and an owner action in report popups. Give admins a permanent delete action alongside Hide.
+- Add the `delete_token_hash` column to `road_reports` automatically at startup. No manual migration or reauthentication is required.
+
 ### 0.1.346 - 2026-11-21
 
 - Add a map-top freezing-air caution when fresh road-location estimates are at or below 32°F now or in the next three hours. Label modeled air temperatures separately from NWS alerts and avoid claiming measured pavement ice.

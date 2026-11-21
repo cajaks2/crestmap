@@ -31,9 +31,11 @@ from freezing_caution import freezing_caution
 from road_reports import (
     RoadReportError,
     confirm_report,
+    delete_report_admin,
     hide_report,
     list_active_reports,
     moderation_rows as road_report_moderation_rows,
+    remove_report,
     submit_report,
 )
 from aircraft_tracking import load_tracker_status, load_visible_aircraft
@@ -2176,6 +2178,21 @@ async def handle_road_report_confirm(request, report_id):
         return api_error("failed to confirm road report", "server_error", 500)
 
 
+async def handle_road_report_delete(request, report_id):
+    if not same_origin_admin_post(request):
+        return api_error("cross-origin request is not allowed", "forbidden", 403)
+    try:
+        with writable_database_connection(request.app) as conn:
+            remove_report(conn, report_id, request.headers.get("x-report-delete-token"))
+            conn.commit()
+        return json_response({"removed": True}, cache_control="no-store")
+    except RoadReportError as exc:
+        return api_error(str(exc), exc.code, 403)
+    except Exception as exc:
+        web.log_exception("Failed to remove road report", exc)
+        return api_error("failed to remove road report", "server_error", 500)
+
+
 def handle_admin_road_reports_get(request, send_body=True):
     settings = request.app.state.settings
     if not admin_enabled(settings):
@@ -2198,7 +2215,11 @@ def handle_admin_road_reports_get(request, send_body=True):
             f'<small>{html.escape(row["region"])} · {row["latitude"]:.5f}, {row["longitude"]:.5f}'
             f' · Seen {html.escape(row["observed_at"])} · Expires {html.escape(row["expires_at"])}</small>'
             + (f'<form method="post"><input type="hidden" name="id" value="{row["id"]}">'
-               '<button type="submit">Hide report</button></form>' if row["status"] == "active" else "")
+               '<button type="submit" name="action" value="hide">Hide report</button>'
+               '<button type="submit" name="action" value="delete" style="margin-left:8px;color:#9a3022">Delete permanently</button>'
+               '</form>' if row["status"] == "active" else
+               f'<form method="post"><input type="hidden" name="id" value="{row["id"]}">'
+               '<button type="submit" name="action" value="delete" style="color:#9a3022">Delete permanently</button></form>')
             + '</article>'
         )
     body = ('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -2224,7 +2245,13 @@ async def handle_admin_road_reports_post(request):
     except ValueError:
         return byte_response(b"Bad Request\n", "text/plain; charset=utf-8", status_code=400)
     with writable_database_connection(request.app) as conn:
-        hide_report(conn, report_id)
+        action = (fields.get("action") or ["hide"])[-1]
+        if action == "delete":
+            delete_report_admin(conn, report_id)
+        elif action == "hide":
+            hide_report(conn, report_id)
+        else:
+            return byte_response(b"Bad Request\n", "text/plain; charset=utf-8", status_code=400)
         conn.commit()
     return handle_admin_road_reports_get(request)
 
@@ -2429,6 +2456,14 @@ def create_app(settings=None):
         event_key = comment_event_key_from_path(_path(request))
         if event_key is not None:
             return await handle_comments_post(request, event_key)
+        return byte_response(b"Not Found\n", "text/plain; charset=utf-8", status_code=404)
+
+    @app.delete("/{full_path:path}")
+    async def delete_anything(request: Request, full_path: str):
+        reports_path = ("" if normalize_base_path(settings.base_path) == "/" else normalize_base_path(settings.base_path)) + "/api/v1/road-reports"
+        report_match = re.fullmatch(r"(?:/api/v1/road-reports|" + re.escape(reports_path) + r")/(\d+)", _path(request))
+        if report_match:
+            return await handle_road_report_delete(request, int(report_match.group(1)))
         return byte_response(b"Not Found\n", "text/plain; charset=utf-8", status_code=404)
 
     return app

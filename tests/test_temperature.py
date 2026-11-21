@@ -100,6 +100,20 @@ def test_coordinates_are_requested_points_and_elevation_is_provider_terrain(regi
     ]
 
 
+def test_recent_subfreezing_hours_are_kept_for_road_points_only():
+    data = payload()
+    for row in data:
+        row["hourly"] = {
+            "time": [NOW - 7 * 3600, NOW - 4 * 3600, NOW - 3600, NOW + 3600],
+            "temperature_2m": [25, 30, 31, 35],
+        }
+    result = weather.parse_estimates(data, "forest", NOW)
+    road = result["points"][0]
+    assert [hour["temperature_f"] for hour in road["recent_freezing"]] == [30, 31]
+    assert road["forecast"][0]["temperature_f"] == 35
+    assert all(not point.get("recent_freezing") for point in result["points"] if not point["road"])
+
+
 @pytest.mark.parametrize("field,value", [("temperature_2m", None), ("temperature_2m", float("nan")),
                                         ("temperature_2m", 200), ("time", NOW - 3601),
                                         ("time", NOW + 901)])
@@ -248,6 +262,7 @@ def test_cache_batches_and_key_stays_in_server_request(monkeypatch):
     assert params["hourly"] == ["temperature_2m"]
     assert params["current"] == ["temperature_2m,relative_humidity_2m"]
     assert params["forecast_hours"] == [str(weather.FORECAST_HOURS)]
+    assert params["past_hours"] == [str(weather.RECENT_FREEZING_HOURS)]
     assert len(params["latitude"][0].split(",")) == len(weather.SAMPLE_POINTS["forest"])
     assert "synthetic-test-key" not in json.dumps(first)
     monkeypatch.setattr(weather.time, "time", lambda: NOW + 901)

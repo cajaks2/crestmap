@@ -160,6 +160,7 @@ SAMPLE_POINTS = {
 CACHE_SECONDS = 900
 MAX_AGE_SECONDS = 3600
 FORECAST_HOURS = 7
+RECENT_FREEZING_HOURS = 6
 POPUP_FORECAST_POINTS = 6
 STATION_CALIBRATION_RADIUS_MILES = 3.5
 STATION_CALIBRATION_ELEVATION_LIMIT_METERS = 250
@@ -327,12 +328,24 @@ def parse_estimates(payload, region, now):
         hourly = row.get("hourly") or {}
         hourly_units = row.get("hourly_units") or {}
         forecast = []
+        recent_freezing = []
         if isinstance(hourly, dict) and hourly_units.get("temperature_2m") == "°F":
             for forecast_time, forecast_value in zip(
                 hourly.get("time") or [], hourly.get("temperature_2m") or []
             ):
                 if (not _number(forecast_time) or not _number(forecast_value)
-                        or forecast_time <= now or not -100 <= forecast_value <= 150):
+                        or not -100 <= forecast_value <= 150):
+                    continue
+                if now - RECENT_FREEZING_HOURS * 3600 <= forecast_time <= now:
+                    if forecast_value <= 32:
+                        recent_freezing.append({
+                            "valid_at": dt.datetime.fromtimestamp(
+                                forecast_time, dt.timezone.utc
+                            ).isoformat(),
+                            "temperature_f": round(forecast_value, 1),
+                        })
+                    continue
+                if forecast_time <= now:
                     continue
                 forecast.append({
                     "valid_at": dt.datetime.fromtimestamp(
@@ -350,6 +363,8 @@ def parse_estimates(payload, region, now):
             "road": name in ROAD_POINT_NAMES or name in PRIORITY_POINT_NAMES,
             "forecast": forecast,
         }
+        if recent_freezing and point["road"]:
+            point["recent_freezing"] = recent_freezing
         if (units.get("relative_humidity_2m") == "%" and _number(humidity)
                 and 0 <= humidity <= 100):
             point["relative_humidity_percent"] = round(humidity)
@@ -410,6 +425,7 @@ def load_temperatures(region):
             "longitude": ",".join(str(p[2]) for p in samples),
             "current": "temperature_2m,relative_humidity_2m", "hourly": "temperature_2m",
             "forecast_hours": FORECAST_HOURS, "temperature_unit": "fahrenheit",
+            "past_hours": RECENT_FREEZING_HOURS,
             "timeformat": "unixtime", "cell_selection": "land",
             # Leaving elevation unset enables the provider's 90 m DEM downscaling.
         }

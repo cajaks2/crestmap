@@ -18,19 +18,50 @@ CSS = """
     border-radius:999px;padding:10px 14px;background:#1e6044;color:white;box-shadow:0 3px 12px #1820263b;
     font:700 12px system-ui;cursor:pointer}
   .report-open:hover,.report-open:focus-visible{background:#174d37}
-  .report-panel{position:absolute;right:12px;bottom:112px;z-index:1005;width:min(340px,calc(100% - 24px));
+  .report-panel{position:absolute;right:12px;bottom:112px;z-index:1005;width:min(390px,calc(100% - 24px));
     max-height:calc(100% - 125px);overflow:auto;box-sizing:border-box;padding:16px;
     border:1px solid #c9d5ca;border-radius:15px;background:#fcfdf9;box-shadow:0 8px 28px #18202640;
     color:#2a3f32;font:13px/1.4 system-ui}
   .report-panel h2{font-size:17px;margin:0 0 4px}.report-panel p{margin:0 0 10px;color:#5b6b61}
+  .report-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .report-head-actions{display:flex;align-items:center;gap:5px}
+  .report-head-actions #report-my-open{border:1px solid #b6cbb9;border-radius:7px;background:#edf5ec;
+    color:#315d40;padding:6px 8px;font:700 11px system-ui;white-space:nowrap;cursor:pointer}
+  .report-eyebrow{display:block;color:#4a7857;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
+  .report-close{border:0;background:transparent;color:#536457;font-size:24px;line-height:24px;cursor:pointer}
+  .report-section{padding:10px 0;border-top:1px solid #e3eae1}
+  .report-section-title{display:block;margin:0 0 8px;font-size:12px;font-weight:800;color:#304a37}
+  .report-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border:0;margin:0;padding:0}
+  .report-choice{position:relative;display:flex!important;align-items:center;gap:8px;margin:0!important;padding:10px!important;
+    border:1px solid #c8d7ca;border-radius:10px;background:#fff;color:#34483a;cursor:pointer;font-size:12px}
+  .report-choice:last-child{grid-column:span 2}.report-choice input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+  .report-choice:has(input:checked){border-color:#29694a;background:#eaf4ec;box-shadow:inset 0 0 0 1px #29694a}
+  .report-choice:has(input:focus-visible){outline:2px solid #29694a;outline-offset:2px}
+  .report-choice i{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#edf3ef;
+    color:#2c6245;font-size:16px;font-style:normal;flex:none}
+  .report-pick{display:block;width:100%;text-align:left!important;padding:11px 12px!important;background:#eef5ed!important}
+  #report-location{display:block;margin:5px 0 0;color:#5b6b61;font-size:11px}
+  .report-optional{border-top:1px solid #e3eae1;padding-top:10px}.report-optional summary{font-weight:750;color:#315c41;cursor:pointer}
+  .report-mine{margin-top:8px;border-top:1px solid #e3eae1;padding-top:10px}.report-mine summary{cursor:pointer;font-weight:750;color:#315c41}
+  .report-mine-item{padding:9px 0;border-bottom:1px solid #e3eae1}.report-mine-item button{border:1px solid #bca59c;
+    border-radius:7px;padding:6px 9px;background:#fff8f5;color:#953c2a;font-weight:700;cursor:pointer}
   .report-panel label{display:block;margin:9px 0 4px;font-weight:700}
   .report-panel input,.report-panel select,.report-panel textarea{box-sizing:border-box;width:100%;font:inherit;
     border:1px solid #b9c9bb;border-radius:8px;padding:8px;background:white;color:#26392d}
   .report-panel textarea{min-height:60px;resize:vertical}.report-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .report-actions{display:flex;gap:8px;align-items:center;margin-top:12px}
+  .report-actions{position:sticky;bottom:-16px;z-index:2;display:flex;gap:8px;align-items:center;
+    margin-top:12px;padding:10px 0 14px;background:#fcfdf9;border-top:1px solid #e3eae1}
   .report-actions button,.report-pick{border:1px solid #9ab49e;border-radius:8px;padding:9px 11px;
     background:#eaf3e9;color:#23513a;font:700 12px system-ui;cursor:pointer}
-  .report-actions button[type=submit]{background:#1e6044;color:white;border-color:#1e6044}
+  .report-actions button[type=submit]{background:#1e6044;color:white;border-color:#1e6044;flex:1;padding:11px}
+  .report-picker{position:absolute;right:12px;bottom:64px;z-index:1005;width:min(340px,calc(100% - 24px));
+    box-sizing:border-box;padding:12px;border:1px solid #a8c6ae;border-radius:13px;background:#fcfdf9;
+    box-shadow:0 4px 18px #18202650;color:#2d4935;font:12px/1.35 system-ui}
+  .report-picker strong,.report-picker span{display:block}.report-picker span{margin:3px 0 9px;color:#5e6e61}
+  .report-picker-actions{display:flex;gap:7px}.report-picker button{border:1px solid #97b39d;border-radius:8px;
+    background:#ecf4ec;color:#28553b;padding:7px 10px;font-weight:750;cursor:pointer}
+  .report-picker #report-use{background:#1e6044;border-color:#1e6044;color:white}
+  .report-picker #report-use:disabled{background:#e4eae3;border-color:#c9d5ca;color:#839186;cursor:not-allowed}
   .report-status{min-height:18px;color:#9a431a!important;margin:7px 0!important}
   .report-pin{display:grid;place-items:center;width:26px;height:26px;border:2px solid white;border-radius:8px;
     background:#b66629;color:white;box-shadow:0 1px 7px #1d292966;font:700 16px system-ui;transform:rotate(-8deg)}
@@ -39,37 +70,53 @@ CSS = """
   .community-popup small{display:block;color:#68746b;margin:4px 0}.community-popup button{margin-top:6px;padding:7px 9px;
     border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font-weight:700;cursor:pointer}
   @media(max-width:700px){.report-open{bottom:78px;right:10px}.report-panel{bottom:130px;right:8px;
-    max-height:calc(100% - 142px)}.freezing-caution{max-width:calc(100% - 108px);font-size:10px}}
+    max-height:calc(100% - 142px)}.report-picker{bottom:78px;right:8px}.freezing-caution{max-width:calc(100% - 108px);font-size:10px}}
 """
 
 HTML = """
       <button type="button" class="freezing-caution" id="freezing-caution" hidden></button>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
       <button type="button" class="report-open" id="report-open">＋ Report road condition</button>
+      <div class="report-picker" id="report-picker" hidden>
+        <strong>Place your report pin</strong><span id="report-picker-status">Tap the road where you saw it. Tap again or drag the pin to adjust.</span>
+        <div class="report-picker-actions"><button type="button" id="report-use" disabled>Use this location</button>
+          <button type="button" id="report-picker-cancel">Back to report</button></div>
+      </div>
       <form class="report-panel" id="report-panel" hidden>
-        <h2>Report a road condition</h2>
-        <p>Community report · unverified. Choose the spot you saw it.</p>
-        <label for="report-category">Condition</label>
-        <select id="report-category" required>
-          <option value="ice">Ice or black ice</option><option value="water">Water across road</option>
-          <option value="snow">Snow or slush</option><option value="debris">Rock or debris</option>
-          <option value="other">Other road hazard</option>
-        </select>
-        <label>Location</label><button class="report-pick" type="button" id="report-pick">Pick spot on map</button>
-        <span id="report-location" style="margin-left:8px;color:#5b6b61">No spot selected</span>
-        <label for="report-location-note">Nearby landmark or road (optional)</label>
-        <input id="report-location-note" maxlength="80" placeholder="e.g. West of Newcomb's Ranch">
-        <div class="report-row"><div><label for="report-observed">Seen</label>
+        <div class="report-head"><div><span class="report-eyebrow">Community road report</span>
+          <h2>What did you see?</h2><p>Reports are public and marked unverified.</p></div>
+          <div class="report-head-actions"><button type="button" id="report-my-open">My reports</button>
+            <button type="button" class="report-close" id="report-cancel" aria-label="Close report form">×</button></div></div>
+        <div class="report-section"><span class="report-section-title">1 · Choose a condition</span>
+          <fieldset class="report-choice-grid" aria-label="Road condition">
+            <label class="report-choice"><input type="radio" name="report-condition" value="ice" checked><i>❄</i> Ice / black ice</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="water"><i>≈</i> Water on road</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="snow"><i>✳</i> Snow / slush</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="debris"><i>◆</i> Rock / debris</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="other"><i>!</i> Other road hazard</label>
+          </fieldset></div>
+        <div class="report-section"><span class="report-section-title">2 · Place the pin</span>
+          <button class="report-pick" type="button" id="report-pick">⌖ &nbsp;Pick location on map</button>
+          <span id="report-location">No location selected yet</span></div>
+        <div class="report-section"><span class="report-section-title">3 · When did you see it?</span>
+          <div class="report-row"><div><label for="report-observed">Seen</label>
           <select id="report-observed"><option value="0">Just now</option><option value="15">15 min ago</option>
           <option value="30">30 min ago</option><option value="60">1 hour ago</option><option value="120">2 hours ago</option></select></div>
           <div><label for="report-duration">Keep visible for</label><select id="report-duration">
           <option value="2">2 hours</option><option value="6" selected>6 hours</option>
-          <option value="12">12 hours</option><option value="24">24 hours</option></select></div></div>
-        <label for="report-note">Details (optional)</label><textarea id="report-note" maxlength="240" placeholder="What did you see?"></textarea>
+          <option value="12">12 hours</option><option value="24">24 hours</option></select></div></div></div>
+        <details class="report-optional"><summary>Add details (optional)</summary>
+          <label for="report-location-note">Road or nearby landmark</label>
+          <input id="report-location-note" maxlength="80" placeholder="e.g. West of Newcomb's Ranch">
+          <label for="report-note">What should drivers know?</label>
+          <textarea id="report-note" maxlength="240" placeholder="e.g. Shaded curve has a thin icy patch"></textarea>
+        </details>
         <input name="website" id="report-website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
         <p class="report-status" id="report-status" role="status" aria-live="polite"></p>
-        <div class="report-actions"><button type="submit" id="report-submit">Post report</button>
-          <button type="button" id="report-cancel">Cancel</button></div>
+        <div class="report-actions"><button type="submit" id="report-submit">Post report</button></div>
+        <details class="report-mine" id="report-mine"><summary>My active reports</summary>
+          <div id="report-mine-list">Reports you post from this browser appear here.</div>
+        </details>
       </form>
 """
 
@@ -85,18 +132,50 @@ JS = r"""
       const caution = document.getElementById('freezing-caution');
       const detail = document.getElementById('freezing-detail');
       const panel = document.getElementById('report-panel');
+      const picker = document.getElementById('report-picker');
       const status = document.getElementById('report-status');
       const locationText = document.getElementById('report-location');
       const labels = {ice:'Ice or black ice',water:'Water across road',snow:'Snow or slush',
         debris:'Rock or debris',other:'Other road hazard'};
       L.DomEvent.disableClickPropagation(panel);
       L.DomEvent.disableScrollPropagation(panel);
+      L.DomEvent.disableClickPropagation(picker);
+      L.DomEvent.disableScrollPropagation(picker);
       let selected = null, picking = false, pin = null;
+      const ownerStoreKey = 'crestmap-report-owners-v1';
+      let owned = {};
+      try { owned = JSON.parse(localStorage.getItem(ownerStoreKey) || '{}') || {}; } catch (_) { owned = {}; }
+      const saveOwned = () => { try { localStorage.setItem(ownerStoreKey, JSON.stringify(owned)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
       const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const time = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       const regionQuery = '?region=' + encodeURIComponent(currentRegion);
+      async function removeMine(report, button) {
+        if (!owned[report.id]) return;
+        if (!window.confirm('Remove this report from the public map?')) return;
+        button.disabled = true;
+        try {
+          const response = await fetch(reportsEndpoint + '/' + report.id, {method:'DELETE',
+            headers:{'X-Report-Delete-Token':owned[report.id]}});
+          const body = await response.json();
+          if (!response.ok) throw Error(body.error?.message || 'Could not remove report');
+          delete owned[report.id]; saveOwned(); map.closePopup(); await updateReports();
+        } catch (error) { button.textContent = error.message; button.disabled = false; }
+      }
+      function renderMine(reports) {
+        const list = document.getElementById('report-mine-list'); list.replaceChildren();
+        const mine = reports.filter(report => owned[report.id]);
+        if (!mine.length) { list.textContent = 'No active reports from this browser.'; return; }
+        for (const report of mine) {
+          const row = document.createElement('div'); row.className = 'report-mine-item';
+          const title = document.createElement('div');
+          title.textContent = `${labels[report.category] || 'Road condition'} · expires ${time(report.expires_at)}`;
+          const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Remove from map';
+          button.addEventListener('click', () => removeMine(report, button));
+          row.append(title, button); list.appendChild(row);
+        }
+      }
       async function updateFreezing() {
         try {
           const response = await fetch(freezingEndpoint + regionQuery);
@@ -105,10 +184,17 @@ JS = r"""
           if (data.status === 'none' || !data.count) { caution.hidden = true; detail.hidden = true; return; }
           caution.textContent = data.status === 'current'
             ? `❄ Freezing air near ${data.points[0].name} · ice possible`
-            : `❄ Freezing forecast near ${data.points[0].name} · ice possible`;
-          detail.innerHTML = `<strong>${data.status === 'current' ? 'Freezing air temperatures' : 'Freezing temperatures forecast'}</strong>`
-            + `<p>${data.count} road location${data.count === 1 ? '' : 's'} at or below 32°F. Cold air can create icy spots, especially where water seeps across the road.</p>`
-            + `<p>${data.points.map(p => `${escape(p.name)} ${Math.round(p.temperature_f)}°F`).join(' · ')}</p>`
+            : data.status === 'recent'
+              ? `❄ Recently freezing near ${data.points[0].name} · ice may linger`
+              : `❄ Freezing forecast near ${data.points[0].name} · ice possible`;
+          const heading = data.status === 'current' ? 'Freezing air temperatures'
+            : data.status === 'recent' ? 'Recently freezing air temperatures' : 'Freezing temperatures forecast';
+          const summary = data.status === 'recent'
+            ? `${data.count} road location${data.count === 1 ? '' : 's'} had modeled air temperatures at or below 32°F within the past 6 hours. Ice may linger after the air warms, especially in shade or near water seepage.`
+            : `${data.count} road location${data.count === 1 ? '' : 's'} at or below 32°F. Cold air can create icy spots, especially where water seeps across the road.`;
+          detail.innerHTML = `<strong>${heading}</strong>`
+            + `<p>${summary}</p>`
+            + `<p>${data.points.map(p => `${escape(p.name)} ${Math.round(p.temperature_f)}°F${data.status === 'recent' ? ` at ${escape(time(p.valid_at))}` : ''}`).join(' · ')}</p>`
             + '<small>Crestmap modeled air temperature. Road pavement and ice are not measured here. Check road conditions before travel.</small>';
           caution.hidden = false;
         } catch (_) { caution.hidden = true; detail.hidden = true; }
@@ -121,6 +207,7 @@ JS = r"""
           if (!response.ok) throw Error('unavailable');
           const data = await response.json();
           layer.clearLayers();
+          renderMine(data.reports || []);
           for (const report of data.reports || []) {
             const icon = L.divIcon({className:'',html:`<span class="report-pin ${escape(report.category)}">!</span>`,
               iconSize:[30,30],iconAnchor:[15,15]});
@@ -131,49 +218,85 @@ JS = r"""
               + (report.location_note ? `<div>${escape(report.location_note)}</div>` : '')
               + (report.note ? `<div>${escape(report.note)}</div>` : '')
               + `<small>Expires ${escape(time(report.expires_at))} · ${report.confirmation_count} confirmation${report.confirmation_count === 1 ? '' : 's'}</small>`;
-            const confirm = document.createElement('button'); confirm.type='button'; confirm.textContent='Still there';
-            confirm.addEventListener('click', async () => {
-              confirm.disabled = true;
-              try {
-                const result = await fetch(reportsEndpoint + '/' + report.id + '/confirm', {method:'POST'});
-                const body = await result.json();
-                if (!result.ok) throw Error(body.error?.message || 'Could not confirm');
-                confirm.textContent = 'Confirmed · thank you'; updateReports();
-              } catch (error) { confirm.textContent = error.message; }
-            });
-            popup.appendChild(confirm); marker.bindPopup(popup); layer.addLayer(marker);
+            const action = document.createElement('button'); action.type='button';
+            if (owned[report.id]) {
+              action.textContent = 'Remove my report';
+              action.addEventListener('click', () => removeMine(report, action));
+            } else {
+              action.textContent='Still there';
+              action.addEventListener('click', async () => {
+                action.disabled = true;
+                try {
+                  const result = await fetch(reportsEndpoint + '/' + report.id + '/confirm', {method:'POST'});
+                  const body = await result.json();
+                  if (!result.ok) throw Error(body.error?.message || 'Could not confirm');
+                  action.textContent = 'Confirmed · thank you'; updateReports();
+                } catch (error) { action.textContent = error.message; }
+              });
+            }
+            popup.appendChild(action); marker.bindPopup(popup); layer.addLayer(marker);
           }
         } catch (_) { /* Keep the last successfully loaded set until the next poll. */ }
       }
-      function openPanel() { picking = false; panel.hidden = false; document.getElementById('report-open').hidden = true; status.textContent = ''; }
-      function closePanel() { panel.hidden = true; document.getElementById('report-open').hidden = false; picking = false; }
+      function openPanel() { picking = false; picker.hidden = true; panel.hidden = false; document.getElementById('report-open').hidden = true; status.textContent = ''; }
+      function closePanel() {
+        panel.hidden = true; picker.hidden = true; document.getElementById('report-open').hidden = false;
+        picking = false; selected = null; if (pin) { map.removeLayer(pin); pin = null; }
+        panel.reset(); locationText.textContent = 'No location selected yet';
+        document.getElementById('report-pick').textContent = '⌖  Pick location on map';
+      }
       document.getElementById('report-open').addEventListener('click', openPanel);
       document.getElementById('report-cancel').addEventListener('click', closePanel);
+      document.getElementById('report-my-open').addEventListener('click', () => {
+        const mine = document.getElementById('report-mine'); mine.open = true;
+        mine.scrollIntoView({block:'nearest',behavior:'smooth'});
+      });
       document.getElementById('report-pick').addEventListener('click', event => {
         event.stopPropagation();
-        panel.hidden = true; status.textContent = 'Tap the road on the map.';
-        document.getElementById('report-open').textContent = 'Tap road to place pin';
-        document.getElementById('report-open').hidden = false;
+        panel.hidden = true; picker.hidden = false; status.textContent = '';
+        document.getElementById('report-open').hidden = true;
+        document.getElementById('report-use').disabled = !selected;
+        document.getElementById('report-picker-status').textContent = selected
+          ? 'Tap elsewhere or drag the pin to adjust the location.'
+          : 'Tap the road where you saw it. Tap again or drag the pin to adjust.';
         setTimeout(() => { picking = true; }, 0);
       });
-      map.on('click', event => {
-        if (!picking) return;
-        picking = false; selected = event.latlng;
-        if (pin) map.removeLayer(pin);
-        pin = L.marker(selected,{icon:L.divIcon({className:'',html:'<span class="report-pin">!</span>',
-          iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map);
-        locationText.textContent = `${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)}`;
-        panel.hidden = false; document.getElementById('report-open').hidden = true;
-        document.getElementById('report-open').textContent = '＋ Report road condition';
-        status.textContent = '';
+      document.getElementById('report-use').addEventListener('click', () => {
+        if (!selected) return;
+        picking = false; picker.hidden = true; panel.hidden = false;
+        locationText.textContent = `Pin set at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)} · tap to change`;
+        document.getElementById('report-pick').textContent = '⌖  Change location on map';
       });
+      document.getElementById('report-picker-cancel').addEventListener('click', () => {
+        picking = false; picker.hidden = true; panel.hidden = false;
+      });
+      function placePin(latlng) {
+        selected = latlng;
+        if (pin) map.removeLayer(pin);
+        pin = L.marker(selected,{draggable:true,icon:L.divIcon({className:'',
+          html:'<span class="report-pin" style="width:34px;height:34px;font-size:22px">!</span>',
+          iconSize:[38,38],iconAnchor:[19,19]})}).addTo(map);
+        pin.on('dragend', () => {
+          selected = pin.getLatLng();
+          document.getElementById('report-picker-status').textContent =
+            `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)}. Drag or tap to adjust.`;
+        });
+        document.getElementById('report-picker-status').textContent =
+          `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)}. Drag or tap to adjust.`;
+        document.getElementById('report-use').disabled = false;
+      }
+      map.getContainer().addEventListener('click', event => {
+        if (!picking || event.target.closest('.report-picker,.map-layer-menu,#locate-user,.freezing-caution,.freezing-detail,.road-weather-alert,.road-weather-alert-details,.leaflet-control-container')) return;
+        placePin(map.mouseEventToLatLng(event));
+        event.preventDefault(); event.stopPropagation();
+      }, true);
       panel.addEventListener('submit', async event => {
         event.preventDefault();
         if (!selected) { status.textContent = 'Pick a road location first.'; return; }
         const submit = document.getElementById('report-submit'); submit.disabled = true;
         status.textContent = 'Posting…';
         const payload = {region:currentRegion, latitude:selected.lat, longitude:selected.lng,
-          category:document.getElementById('report-category').value,
+          category:panel.querySelector('input[name="report-condition"]:checked').value,
           location_note:document.getElementById('report-location-note').value,
           note:document.getElementById('report-note').value,
           duration_hours:Number(document.getElementById('report-duration').value),
@@ -184,8 +307,8 @@ JS = r"""
             body:JSON.stringify(payload)});
           const body = await response.json();
           if (!response.ok) throw Error(body.error?.message || 'Could not post report');
-          closePanel(); if (pin) { map.removeLayer(pin); pin = null; }
-          selected = null; panel.reset(); updateReports();
+          if (body.delete_token) { owned[body.id] = body.delete_token; saveOwned(); }
+          closePanel(); updateReports();
         } catch (error) { status.textContent = error.message; }
         finally { submit.disabled = false; }
       });
