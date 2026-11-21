@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.349 - 2026-11-21
+
+- Put Layers, the compact Report action, and Locate on one map-control row. Place freezing guidance and NWS alerts on separate full-width rows below the controls, with details below their badges. This prevents the warning from sitting behind map buttons on phones.
+- Move the Report action away from the bottom incident-list control and shorten its visible label while keeping an accessible full name.
+- No schema migration or reauthentication is required.
+
 ### 0.1.348 - 2026-11-21
 
 - Dismiss the community report form when tapping outside it or pressing Escape. Keep the separate map pin placement step available while the form is hidden.

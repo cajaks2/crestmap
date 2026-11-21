@@ -4,19 +4,23 @@ import json
 
 
 CSS = """
-  .freezing-caution{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;
-    max-width:calc(100% - 116px);border:1px solid #a7c5d4;border-radius:999px;padding:8px 12px;
-    background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629;font:700 11px/18px system-ui;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-caution{top:54px}
-  .freezing-detail{position:absolute;top:54px;left:56px;right:56px;z-index:1003;padding:12px 15px;
+  .road-weather-alert,.freezing-caution{box-sizing:border-box;position:absolute;top:58px;left:12px;right:12px;
+    width:auto;max-width:none;transform:none;height:36px;text-align:left;z-index:1000;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .freezing-caution{border:1px solid #a7c5d4;border-radius:9px;padding:0 12px;
+    background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629;font:700 11px/34px system-ui;cursor:pointer}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-caution{top:100px}
+  .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;
+    max-height:calc(100% - 112px);overflow-y:auto}
+  #map:has(.freezing-caution:not([hidden])) .road-weather-alert-details{top:142px}
+  .freezing-detail{z-index:1003;padding:12px 15px;
     border:1px solid #a7c5d4;border-radius:11px;background:#f8fcfd;box-shadow:0 6px 20px #18202633;
     color:#274453;font:12px/1.45 system-ui}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-detail{top:96px}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-detail{top:142px}
   .freezing-detail strong{display:block;font-size:14px}.freezing-detail p{margin:6px 0}
-  .report-open{position:absolute;right:12px;bottom:64px;z-index:1000;border:1px solid #3f6658;
-    border-radius:999px;padding:10px 14px;background:#1e6044;color:white;box-shadow:0 3px 12px #1820263b;
-    font:700 12px system-ui;cursor:pointer}
+  .report-open{box-sizing:border-box;position:absolute;top:12px;right:58px;z-index:1000;height:36px;
+    border:1px solid #3f6658;border-radius:9px;padding:0 12px;background:#1e6044;color:white;
+    box-shadow:0 2px 8px #18202629;font:700 12px/34px system-ui;cursor:pointer}
   .report-open:hover,.report-open:focus-visible{background:#174d37}
   .report-panel{position:absolute;right:12px;bottom:112px;z-index:1005;width:min(390px,calc(100% - 24px));
     max-height:calc(100% - 125px);overflow:auto;box-sizing:border-box;padding:16px;
@@ -69,14 +73,14 @@ CSS = """
   .community-popup{font:12px/1.45 system-ui;min-width:170px}.community-popup strong{font-size:14px}
   .community-popup small{display:block;color:#68746b;margin:4px 0}.community-popup button{margin-top:6px;padding:7px 9px;
     border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font-weight:700;cursor:pointer}
-  @media(max-width:700px){.report-open{bottom:78px;right:10px}.report-panel{bottom:130px;right:8px;
-    max-height:calc(100% - 142px)}.report-picker{bottom:78px;right:8px}.freezing-caution{max-width:calc(100% - 108px);font-size:10px}}
+  @media(max-width:700px){.report-open{right:58px}.report-panel{bottom:130px;right:8px;
+    max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
 """
 
 HTML = """
       <button type="button" class="freezing-caution" id="freezing-caution" hidden></button>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
-      <button type="button" class="report-open" id="report-open">＋ Report road condition</button>
+      <button type="button" class="report-open" id="report-open" aria-label="Report a road condition">＋ Report</button>
       <div class="report-picker" id="report-picker" hidden>
         <strong>Place your report pin</strong><span id="report-picker-status">Tap the road where you saw it. Tap again or drag the pin to adjust.</span>
         <div class="report-picker-actions"><button type="button" id="report-use" disabled>Use this location</button>
@@ -182,11 +186,10 @@ JS = r"""
           if (!response.ok) throw Error('unavailable');
           const data = await response.json();
           if (data.status === 'none' || !data.count) { caution.hidden = true; detail.hidden = true; return; }
-          caution.textContent = data.status === 'current'
-            ? `❄ Freezing air near ${data.points[0].name} · ice possible`
-            : data.status === 'recent'
-              ? `❄ Recently freezing near ${data.points[0].name} · ice may linger`
-              : `❄ Freezing forecast near ${data.points[0].name} · ice possible`;
+          caution.textContent = data.status === 'current' ? '❄ Freezing air · ice possible'
+            : data.status === 'recent' ? '❄ Recent freeze · ice may linger'
+            : '❄ Freezing forecast · ice possible';
+          caution.setAttribute('aria-label', `${caution.textContent}. Near ${data.points[0].name}. Tap for details.`);
           const heading = data.status === 'current' ? 'Freezing air temperatures'
             : data.status === 'recent' ? 'Recently freezing air temperatures' : 'Freezing temperatures forecast';
           const summary = data.status === 'recent'
