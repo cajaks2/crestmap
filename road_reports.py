@@ -15,6 +15,7 @@ CATEGORIES = {
     "water": "Water across road",
     "snow": "Snow or slush",
     "debris": "Rock or debris",
+    "accident": "Accident or crash",
     "other": "Other road hazard",
 }
 DURATIONS_HOURS = (2, 6, 12, 24)

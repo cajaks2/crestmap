@@ -52,6 +52,12 @@ CSS = """
     color:#2c6245;font-size:16px;font-style:normal;flex:none}
   .report-pick{display:block;width:100%;text-align:left!important;padding:11px 12px!important;background:#eef5ed!important}
   #report-location{display:block;margin:5px 0 0;color:#5b6b61;font-size:11px}
+  .report-location-section.needs-location{border:1px solid #b84b3d;border-radius:10px;
+    margin:4px -8px;padding:10px 8px;background:#fff1ed;animation:report-location-nudge .38s ease-in-out 2}
+  .report-location-section.needs-location .report-pick{border-color:#b84b3d!important;background:#fff8f5!important;color:#933a30}
+  .report-location-section.needs-location #report-location{color:#9b3d32;font-weight:700}
+  @keyframes report-location-nudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  @media(prefers-reduced-motion:reduce){.report-location-section.needs-location{animation:none}}
   .report-optional{border-top:1px solid #e3eae1;padding-top:10px}.report-optional summary{font-weight:750;color:#315c41;cursor:pointer}
   .report-mine{margin-top:8px;border-top:1px solid #e3eae1;padding-top:10px}.report-mine summary{cursor:pointer;font-weight:750;color:#315c41}
   .report-mine-item{padding:9px 0;border-bottom:1px solid #e3eae1}.report-mine-item button{border:1px solid #bca59c;
@@ -78,6 +84,7 @@ CSS = """
     background:#b66629;color:white;box-shadow:0 1px 7px #1d292966;font:700 16px system-ui;transform:rotate(-8deg)}
   .report-placement-icon.is-moving .report-pin{box-shadow:0 0 0 4px #e6ad55,0 2px 10px #1d292966}
   .report-pin.ice{background:#477e99}.report-pin.snow{background:#667e9b}.report-pin.water{background:#427c9b}
+  .report-pin.accident{background:#aa4c39}
   .community-map-popup{position:absolute;padding-bottom:10px;text-align:left}
   .community-map-popup .leaflet-popup-content-wrapper{background:#fbfcf8;border:1px solid #c9d5ca;
     border-radius:12px;box-shadow:0 4px 18px #18202638;padding:1px}
@@ -120,11 +127,12 @@ HTML = """
             <label class="report-choice"><input type="radio" name="report-condition" value="water"><i>≈</i> Water on road</label>
             <label class="report-choice"><input type="radio" name="report-condition" value="snow"><i>✳</i> Snow / slush</label>
             <label class="report-choice"><input type="radio" name="report-condition" value="debris"><i>◆</i> Rock / debris</label>
+            <label class="report-choice"><input type="radio" name="report-condition" value="accident"><i>⚠</i> Accident / crash</label>
             <label class="report-choice"><input type="radio" name="report-condition" value="other"><i>!</i> Other road hazard</label>
           </fieldset></div>
-        <div class="report-section"><span class="report-section-title">2 · Place the pin</span>
+        <div class="report-section report-location-section" id="report-location-section"><span class="report-section-title">2 · Place the pin</span>
           <button class="report-pick" type="button" id="report-pick">⌖ &nbsp;Pick location on map</button>
-          <span id="report-location">No location selected yet</span></div>
+          <span id="report-location" role="status" aria-live="polite">No location selected yet</span></div>
         <div class="report-section"><span class="report-section-title">3 · When did you see it?</span>
           <div class="report-row"><div><label for="report-observed">Seen</label>
           <select id="report-observed"><option value="0">Just now</option><option value="15">15 min ago</option>
@@ -164,8 +172,10 @@ JS = r"""
       const picker = document.getElementById('report-picker');
       const status = document.getElementById('report-status');
       const locationText = document.getElementById('report-location');
+      const locationSection = document.getElementById('report-location-section');
+      const locationButton = document.getElementById('report-pick');
       const labels = {ice:'Ice or black ice',water:'Water across road',snow:'Snow or slush',
-        debris:'Rock or debris',other:'Other road hazard'};
+        debris:'Rock or debris',accident:'Accident or crash',other:'Other road hazard'};
       L.DomEvent.disableClickPropagation(panel);
       L.DomEvent.disableScrollPropagation(panel);
       L.DomEvent.disableClickPropagation(picker);
@@ -285,11 +295,15 @@ JS = r"""
           }
         } catch (_) { /* Keep the last successfully loaded set until the next poll. */ }
       }
+      function clearLocationPrompt() {
+        locationSection.classList.remove('needs-location');
+        locationButton.removeAttribute('aria-invalid');
+      }
       function openPanel() { picking = false; picker.hidden = true; panel.hidden = false; document.getElementById('report-open').hidden = true; status.textContent = ''; }
       function closePanel() {
         panel.hidden = true; picker.hidden = true; document.getElementById('report-open').hidden = false;
         picking = false; selected = null; if (pin) { map.removeLayer(pin); pin = null; }
-        panel.reset(); locationText.textContent = 'No location selected yet';
+        panel.reset(); clearLocationPrompt(); locationText.textContent = 'No location selected yet';
         document.getElementById('report-pick').textContent = '⌖  Pick location on map';
       }
       document.getElementById('report-open').addEventListener('click', openPanel);
@@ -306,7 +320,7 @@ JS = r"""
         mine.scrollIntoView({block:'nearest',behavior:'smooth'});
       });
       function beginPicking() {
-        panel.hidden = true; picker.hidden = false; status.textContent = '';
+        clearLocationPrompt(); panel.hidden = true; picker.hidden = false; status.textContent = '';
         document.getElementById('report-open').hidden = true;
         document.getElementById('report-use').disabled = !selected;
         document.getElementById('report-picker-status').textContent = selected
@@ -359,7 +373,17 @@ JS = r"""
       }, true);
       panel.addEventListener('submit', async event => {
         event.preventDefault();
-        if (!selected) { status.textContent = 'Pick a road location first.'; return; }
+        if (!selected) {
+          status.textContent = 'Pick a road location first.';
+          locationText.textContent = 'Choose a spot on the map before posting.';
+          locationSection.classList.remove('needs-location');
+          void locationSection.offsetWidth;
+          locationSection.classList.add('needs-location');
+          locationButton.setAttribute('aria-invalid', 'true');
+          locationButton.scrollIntoView({block:'center',behavior:'smooth'});
+          locationButton.focus({preventScroll:true});
+          return;
+        }
         const submit = document.getElementById('report-submit'); submit.disabled = true;
         status.textContent = 'Posting…';
         const payload = {region:currentRegion, latitude:selected.lat, longitude:selected.lng,

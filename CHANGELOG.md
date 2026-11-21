@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.352 - 2026-11-21
+
+- Highlight and nudge the location step, scroll it into view, and focus its map picker when a road report is submitted without a pin.
+- Add Accident / crash as a community report type with a distinct map pin color. These reports remain labeled unverified and expire like other community reports.
+- No schema migration or reauthentication is required.
+
 ### 0.1.351 - 2026-11-21
 
 - Render community road-report popups as bounded map cards with an opaque surface, readable spacing, a correctly positioned close control, and a matching action button on phones and desktop.

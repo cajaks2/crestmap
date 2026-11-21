@@ -83,6 +83,8 @@ def test_report_api_and_map_controls(tmp_path):
         page = client.get('/')
         assert page.status_code == 200
         assert 'id="report-panel"' in page.text
+        assert 'value="accident"' in page.text
+        assert 'report-location-section.needs-location' in page.text
         assert 'id="freezing-caution"' in page.text
         response = client.post('/api/v1/road-reports', json=payload())
         assert response.status_code == 201, response.text
@@ -102,6 +104,13 @@ def test_report_api_and_map_controls(tmp_path):
         assert client.delete(f'/api/v1/road-reports/{report_id}',
                              headers={'X-Report-Delete-Token': delete_token}).status_code == 200
         assert client.get('/api/v1/road-reports?region=forest').json()['reports'] == []
+
+
+def test_accident_report_is_listed_as_community_report(tmp_path):
+    with connect_database(tmp_path / 'accident.sqlite') as conn:
+        report = submit_report(conn, payload(category='accident'), {}, '192.0.2.1', NOW)
+        assert report['category'] == 'accident'
+        assert list_active_reports(conn, 'forest', NOW)[0]['category'] == 'accident'
 
 
 def test_admin_can_delete_any_report(tmp_path):
