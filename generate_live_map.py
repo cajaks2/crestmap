@@ -1772,7 +1772,7 @@ def build_html(
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{html.escape(title)}</title>
   <meta name="description" content="{html.escape(description)}">
   <meta name="robots" content="index,follow,max-image-preview:large">
@@ -1873,7 +1873,7 @@ def build_html(
     #map .leaflet-control-attribution {{
       box-sizing: border-box;
       max-width: calc(100vw - 12px);
-      margin: 0 4px 4px 0;
+      margin: 0 4px max(4px, env(safe-area-inset-bottom)) 0;
       padding: 2px 4px;
       border-radius: 4px;
       background: rgba(255, 255, 255, 0.82);
@@ -2535,8 +2535,8 @@ def build_html(
       z-index: 1000;
       display: grid;
       place-items: center;
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
       padding: 0;
       border: 1px solid rgba(42, 57, 47, 0.25);
       border-radius: 9px;

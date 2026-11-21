@@ -25,9 +25,9 @@ CSS = """
     color:#274453;font:12px/1.45 system-ui}
   #map:has(.road-weather-alert:not([hidden])) .freezing-detail{top:142px}
   .freezing-detail strong{display:block;font-size:14px}.freezing-detail p{margin:6px 0}
-  .report-open{box-sizing:border-box;position:absolute;top:12px;right:58px;z-index:1000;height:36px;
+  .report-open{box-sizing:border-box;position:absolute;top:12px;right:68px;z-index:1000;height:44px;
     border:1px solid #3f6658;border-radius:9px;padding:0 12px;background:#1e6044;color:white;
-    box-shadow:0 2px 8px #18202629;font:700 12px/34px system-ui;cursor:pointer}
+    box-shadow:0 2px 8px #18202629;font:700 12px/42px system-ui;cursor:pointer}
   .report-open:hover,.report-open:focus-visible{background:#174d37}
   .report-panel{position:absolute;right:12px;bottom:112px;z-index:1005;width:min(390px,calc(100% - 24px));
     max-height:calc(100% - 125px);overflow:auto;box-sizing:border-box;padding:16px;
@@ -101,7 +101,7 @@ CSS = """
     color:#273b2e;font-size:14px;line-height:1.3}
   .community-popup small{display:block;color:#68746b;margin:5px 0}.community-popup button{margin-top:7px;padding:8px 10px;
     border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font:700 12px system-ui;cursor:pointer}
-  @media(max-width:700px){.report-open{right:58px}.report-panel{bottom:130px;right:8px;
+  @media(max-width:700px){.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
 """
 

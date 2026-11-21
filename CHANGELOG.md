@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.354 - 2026-11-21
+
+- Extend the mobile map into the iPhone safe area to remove the white strip at the bottom, while keeping attribution above the home indicator.
+- Give Layers, Report, and Locate the same 44-pixel height and align them on the map's top control row.
+- No schema migration or reauthentication is required.
+
 ### 0.1.353 - 2026-11-21
 
 - Keep all six community report conditions in an even two-column grid on phones; shorten the Other choice label to fit.
