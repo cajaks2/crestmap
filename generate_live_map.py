@@ -14,6 +14,7 @@ from ecs_logging import log_event, run_main
 from temperature_ui import TEMPERATURE_CSS, temperature_script
 from map_workspace_ui import MAP_WORKSPACE_CSS, MAP_WORKSPACE_HTML, MAP_SHEET_HTML, MAP_WORKSPACE_JS
 from road_weather_ui import ROAD_WEATHER_CSS, road_weather_script
+from community_weather_ui import CSS as COMMUNITY_WEATHER_CSS, HTML as COMMUNITY_WEATHER_HTML, script as community_weather_script
 from geo_bounds import REGION_BOUNDS, clear_coordinates_outside_region_bounds
 from speed_camera_ui import speed_camera_script
 from incident_filters import is_nearby_forest_highway_incident
@@ -3664,6 +3665,7 @@ def build_html(
   </style>
   <style>{push_ui_css()}</style>
   <style>{ROAD_WEATHER_CSS}</style>
+  <style>{COMMUNITY_WEATHER_CSS}</style>
   <style>{MAP_WORKSPACE_CSS}</style>
 </head>
 <body>
@@ -3710,6 +3712,7 @@ def build_html(
     </aside>
     <main id="map">
       {map_layer_menu(region, aircraft_tracking_enabled)}
+      {COMMUNITY_WEATHER_HTML}
       <button type="button" id="locate-user" aria-label="Show my location" title="Show my location">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="5"></circle>
@@ -6668,6 +6671,7 @@ def build_html(
     setupAircraftLayer();
     {temperature_script(app_path(base_path, "/api/v1/temperature"))}
     {road_weather_script(app_path(base_path, "/api/v1/road-weather"))}
+    {community_weather_script(app_path(base_path, "/api/v1/freezing-caution"), app_path(base_path, "/api/v1/road-reports"))}
     list.addEventListener("scroll", updateListScrollCue, {{ passive: true }});
     scrollIncidentsButton?.addEventListener("click", scrollIncidentListDown);
     scrollIncidentsTopButton?.addEventListener("click", scrollIncidentListToTop);

@@ -1372,6 +1372,8 @@ def details_hash(row):
 
 
 def connect_database(path=None, database_url=None):
+    from road_reports import ensure_schema as ensure_road_reports_schema
+
     if database_url:
         try:
             import psycopg
@@ -1380,12 +1382,14 @@ def connect_database(path=None, database_url=None):
             raise RuntimeError("Postgres support requires psycopg. Install requirements.txt.") from exc
         conn = psycopg.connect(database_url, row_factory=dict_row)
         init_database_postgres(conn)
+        ensure_road_reports_schema(conn)
         return conn
 
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     init_database_sqlite(conn)
+    ensure_road_reports_schema(conn)
     return conn
 
 

@@ -4,6 +4,7 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager, contextmanager, suppress
@@ -26,6 +27,15 @@ from admin_sessions import (
 from temperature import TemperatureUnavailable, load_temperatures
 from speed_camera_data import CACHE_SECONDS, SpeedCameraUnavailable, load_speed_cameras
 from road_weather import RoadWeatherUnavailable, load_road_weather
+from freezing_caution import freezing_caution
+from road_reports import (
+    RoadReportError,
+    confirm_report,
+    hide_report,
+    list_active_reports,
+    moderation_rows as road_report_moderation_rows,
+    submit_report,
+)
 from aircraft_tracking import load_tracker_status, load_visible_aircraft
 from comments import (
     CommentValidationError,
@@ -1318,6 +1328,26 @@ def dispatch_request(request, send_body=True):
             return api_error("road weather is unavailable", "road_weather_unavailable", 503, send_body)
         return json_response(payload, cache_control="public, max-age=60", send_body=send_body)
 
+    if path in {"/api/v1/freezing-caution", f"{asset_base}/api/v1/freezing-caution"}:
+        try:
+            payload = freezing_caution(load_temperatures(region))
+        except TemperatureUnavailable as exc:
+            response = api_error("freezing guidance is unavailable", "temperature_unavailable", 503, send_body)
+            if exc.retry_after:
+                response.headers["Retry-After"] = str(exc.retry_after)
+            return response
+        return json_response(payload, cache_control="public, max-age=60", send_body=send_body)
+
+    if path in {"/api/v1/road-reports", f"{asset_base}/api/v1/road-reports"}:
+        try:
+            with database_connection(request.app) as conn:
+                reports = list_active_reports(conn, region)
+            return json_response({"region": region, "reports": reports},
+                                 cache_control="no-store", send_body=send_body)
+        except Exception as exc:
+            web.log_exception("Failed to load road reports", exc)
+            return api_error("road reports are unavailable", "server_error", 500, send_body)
+
     if path in status_paths:
         try:
             hours = requested_hours(request, settings)
@@ -1740,6 +1770,7 @@ def build_admin_comments_html(
     </div>
     <nav class="tabs">
       <a class="tab" href="{html.escape(admin_incidents_url)}">Incident map</a>
+      <a class="tab" href="{html.escape(admin_url.rsplit('/', 1)[0] + '/road-reports')}">Road reports</a>
       <a class="tab" href="{html.escape(admin_sessions_url)}">Sessions / remembered devices</a>
       {"".join(tabs)}
       <form method="post" action="{html.escape(admin_logout_url)}"><button class="tab" type="submit">Log out</button></form>
@@ -2098,6 +2129,106 @@ def handle_media_get(request, media_id, admin=False, send_body=True):
         return byte_response(b"media unavailable\n", "text/plain; charset=utf-8", status_code=500)
 
 
+async def handle_road_report_post(request):
+    try:
+        if not same_origin_admin_post(request):
+            return api_error("cross-origin submission is not allowed", "forbidden", 403)
+        body = await request.body()
+        if len(body) > 8192:
+            return api_error("report is too large", "too_large", 413)
+        try:
+            payload = json.loads(body)
+        except (ValueError, UnicodeDecodeError):
+            return api_error("invalid JSON report", "invalid_json", 400)
+        with writable_database_connection(request.app) as conn:
+            report = submit_report(
+                conn, payload, request.headers,
+                request.client.host if request.client else "",
+            )
+            conn.commit()
+        web.log_event("info", "Community road report submitted", **{
+            "event.action": "road_report_submit", "event.outcome": "success",
+            "road_report.category": report["category"], "road_report.region": report["region"],
+        })
+        return json_response(report, status_code=201, cache_control="no-store")
+    except RoadReportError as exc:
+        return api_error(str(exc), exc.code, 429 if exc.code == "rate_limited" else 400)
+    except Exception as exc:
+        web.log_exception("Failed to submit road report", exc)
+        return api_error("failed to submit road report", "server_error", 500)
+
+
+async def handle_road_report_confirm(request, report_id):
+    try:
+        if not same_origin_admin_post(request):
+            return api_error("cross-origin submission is not allowed", "forbidden", 403)
+        with writable_database_connection(request.app) as conn:
+            report = confirm_report(
+                conn, report_id, request.headers,
+                request.client.host if request.client else "",
+            )
+            conn.commit()
+        return json_response(report, cache_control="no-store")
+    except RoadReportError as exc:
+        return api_error(str(exc), exc.code, 404 if exc.code == "not_found" else 400)
+    except Exception as exc:
+        web.log_exception("Failed to confirm road report", exc)
+        return api_error("failed to confirm road report", "server_error", 500)
+
+
+def handle_admin_road_reports_get(request, send_body=True):
+    settings = request.app.state.settings
+    if not admin_enabled(settings):
+        return byte_response(b"Not Found\n", "text/plain; charset=utf-8", status_code=404, send_body=send_body)
+    if not admin_authorized(request):
+        return admin_login_redirect(request)
+    with database_connection(request.app) as conn:
+        rows = road_report_moderation_rows(conn)
+    cards = []
+    for row in rows:
+        label = {
+            "ice": "Black ice", "water": "Water across road", "snow": "Snow or slush",
+            "debris": "Rock or debris", "other": "Other road hazard",
+        }.get(row["category"], row["category"])
+        cards.append(
+            '<article style="border:1px solid #d8ddd2;border-radius:10px;padding:14px;margin:12px 0">'
+            f'<strong>#{row["id"]} · {html.escape(label)}</strong> · {html.escape(row["status"])}'
+            f'<p>{html.escape(row["location_note"] or "")}</p>'
+            f'<p>{html.escape(row["note"] or "")}</p>'
+            f'<small>{html.escape(row["region"])} · {row["latitude"]:.5f}, {row["longitude"]:.5f}'
+            f' · Seen {html.escape(row["observed_at"])} · Expires {html.escape(row["expires_at"])}</small>'
+            + (f'<form method="post"><input type="hidden" name="id" value="{row["id"]}">'
+               '<button type="submit">Hide report</button></form>' if row["status"] == "active" else "")
+            + '</article>'
+        )
+    body = ('<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Road report moderation · Crestmap</title>'
+            '<body style="font:15px/1.5 system-ui;max-width:700px;margin:24px auto;padding:0 16px">'
+            f'<a href="{html.escape(admin_path(settings))}">← Admin tools</a><h1>Community road reports</h1>'
+            '<p>Reports disappear from the public map at expiry. Hide inaccurate or inappropriate reports here.</p>'
+            + ''.join(cards) + '</body></html>')
+    return html_response(body, cache_control="no-store", send_body=send_body)
+
+
+async def handle_admin_road_reports_post(request):
+    settings = request.app.state.settings
+    if not admin_enabled(settings):
+        return byte_response(b"Not Found\n", "text/plain; charset=utf-8", status_code=404)
+    if not admin_authorized(request):
+        return admin_unauthorized()
+    if not same_origin_admin_post(request):
+        return byte_response(b"Forbidden\n", "text/plain; charset=utf-8", status_code=403)
+    fields = parse_qs((await request.body()).decode("utf-8", errors="replace"))
+    try:
+        report_id = int((fields.get("id") or [""])[-1])
+    except ValueError:
+        return byte_response(b"Bad Request\n", "text/plain; charset=utf-8", status_code=400)
+    with writable_database_connection(request.app) as conn:
+        hide_report(conn, report_id)
+        conn.commit()
+    return handle_admin_road_reports_get(request)
+
+
 def create_app(settings=None):
     settings = settings or WebSettings.from_env()
 
@@ -2216,6 +2347,8 @@ def create_app(settings=None):
 
     @app.get("/{full_path:path}")
     def get_anything(request: Request, full_path: str):
+        if _path(request) == admin_path(settings).replace("/comments", "/road-reports"):
+            return handle_admin_road_reports_get(request, send_body=True)
         if _path(request) == push_config_path(settings):
             return handle_push_config_get(request, send_body=True)
         public_media_id = media_id_from_path(_path(request))
@@ -2242,6 +2375,8 @@ def create_app(settings=None):
 
     @app.head("/{full_path:path}")
     def head_anything(request: Request, full_path: str):
+        if _path(request) == admin_path(settings).replace("/comments", "/road-reports"):
+            return handle_admin_road_reports_get(request, send_body=False)
         if _path(request) == push_config_path(settings):
             return handle_push_config_get(request, send_body=False)
         public_media_id = media_id_from_path(_path(request))
@@ -2268,6 +2403,14 @@ def create_app(settings=None):
 
     @app.post("/{full_path:path}")
     async def post_anything(request: Request, full_path: str):
+        reports_path = ("" if normalize_base_path(settings.base_path) == "/" else normalize_base_path(settings.base_path)) + "/api/v1/road-reports"
+        if _path(request) in {"/api/v1/road-reports", reports_path}:
+            return await handle_road_report_post(request)
+        report_match = re.fullmatch(r"(?:/api/v1/road-reports|" + re.escape(reports_path) + r")/(\d+)/confirm", _path(request))
+        if report_match:
+            return await handle_road_report_confirm(request, int(report_match.group(1)))
+        if _path(request) == admin_path(settings).replace("/comments", "/road-reports"):
+            return await handle_admin_road_reports_post(request)
         if _path(request) == push_subscription_path(settings):
             return await handle_push_subscription_post(request)
         if _path(request) == admin_login_path(settings):

@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.346 - 2026-11-21
+
+- Add a map-top freezing-air caution when fresh road-location estimates are at or below 32°F now or in the next three hours. Label modeled air temperatures separately from NWS alerts and avoid claiming measured pavement ice.
+- Let visitors pin short-lived, unverified road-condition reports for ice, water, snow, debris, and other hazards. Choose a 2, 6, 12, or 24-hour visibility window; recent confirmations can extend a report, capped at 48 hours from submission. Add input validation, rate limits, and an admin hide control.
+- Add `road_reports` and `road_report_confirmations` tables automatically at startup. No manual migration or reauthentication is required.
+
 ### 0.1.345 - 2026-11-19
 
 - Count only nearly coincident incident pins in overlap badges and incident
