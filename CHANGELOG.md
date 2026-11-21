@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.350 - 2026-11-21
+
+- Add a separate dismiss button to the modeled freezing caution. Remember dismissal for six hours per region, and show the caution again when its status changes or a new freezing period follows a clear interval.
+- Let users tap the temporary road-report pin to enter readjustment mode, then tap a new map location or drag the pin into place.
+- No schema migration or reauthentication is required.
+
 ### 0.1.349 - 2026-11-21
 
 - Put Layers, the compact Report action, and Locate on one map-control row. Place freezing guidance and NWS alerts on separate full-width rows below the controls, with details below their badges. This prevents the warning from sitting behind map buttons on phones.

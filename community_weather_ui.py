@@ -4,15 +4,22 @@ import json
 
 
 CSS = """
-  .road-weather-alert,.freezing-caution{box-sizing:border-box;position:absolute;top:58px;left:12px;right:12px;
+  .road-weather-alert,.freezing-banner{box-sizing:border-box;position:absolute;top:58px;left:12px;right:12px;
     width:auto;max-width:none;transform:none;height:36px;text-align:left;z-index:1000;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .freezing-caution{border:1px solid #a7c5d4;border-radius:9px;padding:0 12px;
-    background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629;font:700 11px/34px system-ui;cursor:pointer}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-caution{top:100px}
+  .freezing-banner{display:flex;align-items:center;border:1px solid #a7c5d4;border-radius:9px;
+    background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629}
+  .freezing-banner[hidden]{display:none}
+  .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
+    color:inherit;font:700 11px/34px system-ui;text-align:left;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;cursor:pointer}
+  .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
+    background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
+  .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-banner{top:100px}
   .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;
     max-height:calc(100% - 112px);overflow-y:auto}
-  #map:has(.freezing-caution:not([hidden])) .road-weather-alert-details{top:142px}
+  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details{top:142px}
   .freezing-detail{z-index:1003;padding:12px 15px;
     border:1px solid #a7c5d4;border-radius:11px;background:#f8fcfd;box-shadow:0 6px 20px #18202633;
     color:#274453;font:12px/1.45 system-ui}
@@ -69,6 +76,7 @@ CSS = """
   .report-status{min-height:18px;color:#9a431a!important;margin:7px 0!important}
   .report-pin{display:grid;place-items:center;width:26px;height:26px;border:2px solid white;border-radius:8px;
     background:#b66629;color:white;box-shadow:0 1px 7px #1d292966;font:700 16px system-ui;transform:rotate(-8deg)}
+  .report-placement-icon.is-moving .report-pin{box-shadow:0 0 0 4px #e6ad55,0 2px 10px #1d292966}
   .report-pin.ice{background:#477e99}.report-pin.snow{background:#667e9b}.report-pin.water{background:#427c9b}
   .community-popup{font:12px/1.45 system-ui;min-width:170px}.community-popup strong{font-size:14px}
   .community-popup small{display:block;color:#68746b;margin:4px 0}.community-popup button{margin-top:6px;padding:7px 9px;
@@ -78,7 +86,10 @@ CSS = """
 """
 
 HTML = """
-      <button type="button" class="freezing-caution" id="freezing-caution" hidden></button>
+      <div class="freezing-banner" id="freezing-banner" hidden>
+        <button type="button" class="freezing-caution" id="freezing-caution"></button>
+        <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
+      </div>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
       <button type="button" class="report-open" id="report-open" aria-label="Report a road condition">＋ Report</button>
       <div class="report-picker" id="report-picker" hidden>
@@ -133,7 +144,9 @@ JS = r"""
     (() => {
       const freezingEndpoint = __FREEZING_ENDPOINT__;
       const reportsEndpoint = __REPORTS_ENDPOINT__;
+      const freezingBanner = document.getElementById('freezing-banner');
       const caution = document.getElementById('freezing-caution');
+      const dismissFreezing = document.getElementById('freezing-dismiss');
       const detail = document.getElementById('freezing-detail');
       const panel = document.getElementById('report-panel');
       const picker = document.getElementById('report-picker');
@@ -155,6 +168,10 @@ JS = r"""
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const time = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       const regionQuery = '?region=' + encodeURIComponent(currentRegion);
+      const freezeDismissKey = 'crestmap-freezing-dismissed-v1-' + currentRegion;
+      let freezeDismissed = null;
+      try { freezeDismissed = JSON.parse(localStorage.getItem(freezeDismissKey) || 'null'); } catch (_) {}
+      L.DomEvent.disableClickPropagation(freezingBanner);
       async function removeMine(report, button) {
         if (!owned[report.id]) return;
         if (!window.confirm('Remove this report from the public map?')) return;
@@ -185,7 +202,12 @@ JS = r"""
           const response = await fetch(freezingEndpoint + regionQuery);
           if (!response.ok) throw Error('unavailable');
           const data = await response.json();
-          if (data.status === 'none' || !data.count) { caution.hidden = true; detail.hidden = true; return; }
+          if (data.status === 'none' || !data.count) {
+            freezingBanner.hidden = true; detail.hidden = true; freezeDismissed = null;
+            try { localStorage.removeItem(freezeDismissKey); } catch (_) {}
+            return;
+          }
+          caution.dataset.status = data.status;
           caution.textContent = data.status === 'current' ? '❄ Freezing air · ice possible'
             : data.status === 'recent' ? '❄ Recent freeze · ice may linger'
             : '❄ Freezing forecast · ice possible';
@@ -199,10 +221,18 @@ JS = r"""
             + `<p>${summary}</p>`
             + `<p>${data.points.map(p => `${escape(p.name)} ${Math.round(p.temperature_f)}°F${data.status === 'recent' ? ` at ${escape(time(p.valid_at))}` : ''}`).join(' · ')}</p>`
             + '<small>Crestmap modeled air temperature. Road pavement and ice are not measured here. Check road conditions before travel.</small>';
-          caution.hidden = false;
-        } catch (_) { caution.hidden = true; detail.hidden = true; }
+          freezingBanner.hidden = Boolean(freezeDismissed && freezeDismissed.status === data.status
+            && Number(freezeDismissed.until) > Date.now());
+          if (freezingBanner.hidden) detail.hidden = true;
+        } catch (_) { freezingBanner.hidden = true; detail.hidden = true; }
       }
-      caution.addEventListener('click', () => { detail.hidden = !detail.hidden; });
+      caution.addEventListener('click', event => { event.stopPropagation(); detail.hidden = !detail.hidden; });
+      dismissFreezing.addEventListener('click', event => {
+        event.stopPropagation();
+        freezeDismissed = {status:caution.dataset.status, until:Date.now() + 6*60*60*1000};
+        try { localStorage.setItem(freezeDismissKey, JSON.stringify(freezeDismissed)); } catch (_) {}
+        freezingBanner.hidden = true; detail.hidden = true;
+      });
       map.on('click', () => { detail.hidden = true; });
       async function updateReports() {
         try {
@@ -251,7 +281,8 @@ JS = r"""
       document.getElementById('report-open').addEventListener('click', openPanel);
       document.getElementById('report-cancel').addEventListener('click', closePanel);
       document.addEventListener('pointerdown', event => {
-        if (!panel.hidden && !panel.contains(event.target)) closePanel();
+        if (!panel.hidden && !panel.contains(event.target)
+            && !(pin && pin.getElement()?.contains(event.target))) closePanel();
       }, true);
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && (!panel.hidden || !picker.hidden)) closePanel();
@@ -260,8 +291,7 @@ JS = r"""
         const mine = document.getElementById('report-mine'); mine.open = true;
         mine.scrollIntoView({block:'nearest',behavior:'smooth'});
       });
-      document.getElementById('report-pick').addEventListener('click', event => {
-        event.stopPropagation();
+      function beginPicking() {
         panel.hidden = true; picker.hidden = false; status.textContent = '';
         document.getElementById('report-open').hidden = true;
         document.getElementById('report-use').disabled = !selected;
@@ -269,11 +299,14 @@ JS = r"""
           ? 'Tap elsewhere or drag the pin to adjust the location.'
           : 'Tap the road where you saw it. Tap again or drag the pin to adjust.';
         setTimeout(() => { picking = true; }, 0);
+      }
+      document.getElementById('report-pick').addEventListener('click', event => {
+        event.stopPropagation(); beginPicking();
       });
       document.getElementById('report-use').addEventListener('click', () => {
         if (!selected) return;
         picking = false; picker.hidden = true; panel.hidden = false;
-        locationText.textContent = `Pin set at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)} · tap to change`;
+        locationText.textContent = `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)} · tap pin to adjust`;
         document.getElementById('report-pick').textContent = '⌖  Change location on map';
       });
       document.getElementById('report-picker-cancel').addEventListener('click', () => {
@@ -282,20 +315,31 @@ JS = r"""
       function placePin(latlng) {
         selected = latlng;
         if (pin) map.removeLayer(pin);
-        pin = L.marker(selected,{draggable:true,icon:L.divIcon({className:'',
+        pin = L.marker(selected,{draggable:true,icon:L.divIcon({className:'report-placement-icon',
           html:'<span class="report-pin" style="width:34px;height:34px;font-size:22px">!</span>',
           iconSize:[38,38],iconAnchor:[19,19]})}).addTo(map);
+        pin.on('click', event => {
+          event.originalEvent?.stopPropagation();
+          if (!panel.hidden) beginPicking();
+          else if (!picker.hidden) {
+            pin.getElement()?.classList.add('is-moving');
+            document.getElementById('report-picker-status').textContent =
+              'Tap a new road spot to move this pin, or drag it into place.';
+          }
+        });
         pin.on('dragend', () => {
           selected = pin.getLatLng();
           document.getElementById('report-picker-status').textContent =
             `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)}. Drag or tap to adjust.`;
+          locationText.textContent = `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)} · tap pin to adjust`;
         });
         document.getElementById('report-picker-status').textContent =
           `Pin at ${selected.lat.toFixed(5)}, ${selected.lng.toFixed(5)}. Drag or tap to adjust.`;
         document.getElementById('report-use').disabled = false;
       }
       map.getContainer().addEventListener('click', event => {
-        if (!picking || event.target.closest('.report-picker,.map-layer-menu,#locate-user,.freezing-caution,.freezing-detail,.road-weather-alert,.road-weather-alert-details,.leaflet-control-container')) return;
+        if (!picking || (pin && pin.getElement()?.contains(event.target))
+            || event.target.closest('.report-picker,.map-layer-menu,#locate-user,.freezing-banner,.freezing-detail,.road-weather-alert,.road-weather-alert-details,.leaflet-control-container')) return;
         placePin(map.mouseEventToLatLng(event));
         event.preventDefault(); event.stopPropagation();
       }, true);
