@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.348 - 2026-11-21
+
+- Dismiss the community report form when tapping outside it or pressing Escape. Keep the separate map pin placement step available while the form is hidden.
+- No schema migration or reauthentication is required.
+
 ### 0.1.347 - 2026-11-21
 
 - Keep the freezing caution visible when modeled road-location air temperatures were at or below 32°F within the past six hours, even after current air temperatures rise. The warning remains explicitly about possible lingering ice, not measured pavement conditions.

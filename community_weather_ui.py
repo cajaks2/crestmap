@@ -247,6 +247,12 @@ JS = r"""
       }
       document.getElementById('report-open').addEventListener('click', openPanel);
       document.getElementById('report-cancel').addEventListener('click', closePanel);
+      document.addEventListener('pointerdown', event => {
+        if (!panel.hidden && !panel.contains(event.target)) closePanel();
+      }, true);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && (!panel.hidden || !picker.hidden)) closePanel();
+      });
       document.getElementById('report-my-open').addEventListener('click', () => {
         const mine = document.getElementById('report-mine'); mine.open = true;
         mine.scrollIntoView({block:'nearest',behavior:'smooth'});
