@@ -144,7 +144,8 @@ HTML = """
           <option value="30">30 min ago</option><option value="60">1 hour ago</option><option value="120">2 hours ago</option></select></div>
           <div><label for="report-duration">Keep visible for</label><select id="report-duration">
           <option value="2">2 hours</option><option value="6" selected>6 hours</option>
-          <option value="12">12 hours</option><option value="24">24 hours</option></select></div></div></div>
+          <option value="12">12 hours</option><option value="24">24 hours</option>
+          <option value="48">48 hours</option><option value="72">72 hours</option></select></div></div></div>
         <details class="report-optional"><summary>Add details (optional)</summary>
           <label for="report-location-note">Road or nearby landmark</label>
           <input id="report-location-note" maxlength="80" placeholder="e.g. West of Newcomb's Ranch">

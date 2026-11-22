@@ -63,6 +63,18 @@ def test_report_expires_and_confirmation_extends_once(tmp_path):
             raise AssertionError('duplicate confirmation accepted')
 
 
+def test_longer_community_report_durations(tmp_path):
+    with connect_database(tmp_path / 'long-reports.sqlite') as conn:
+        for hours in (48, 72):
+            report = submit_report(conn, payload(duration_hours=hours), {},
+                                   f'192.0.2.{hours}', NOW)
+            assert report['duration_hours'] == hours
+            assert any(item['id'] == report['id'] for item in
+                       list_active_reports(conn, 'forest', NOW + dt.timedelta(hours=hours - 1)))
+            assert not any(item['id'] == report['id'] for item in
+                           list_active_reports(conn, 'forest', NOW + dt.timedelta(hours=hours)))
+
+
 def test_votes_require_distinct_people_and_hide_bad_report(tmp_path):
     with connect_database(tmp_path / 'votes.sqlite') as conn:
         report = submit_report(conn, payload(), {}, '192.0.2.1', NOW)

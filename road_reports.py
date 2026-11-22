@@ -24,7 +24,7 @@ REPORT_ACTIONS = ("created", "thumbs_up", "thumbs_down", "owner_removed",
 ROAD_REPORT_ACTIONS_TOTAL = Counter()
 MIN_DOWNVOTES_TO_HIDE = 3
 MIN_NET_DOWNVOTES_TO_HIDE = 2
-DURATIONS_HOURS = (2, 6, 12, 24)
+DURATIONS_HOURS = (2, 6, 12, 24, 48, 72)
 OBSERVED_MINUTES_AGO = (0, 15, 30, 60, 120)
 MAX_NOTE_LENGTH = 240
 MAX_LOCATION_LENGTH = 80
@@ -294,7 +294,8 @@ def _vote_report(conn, report_id, headers, client_host, now, vote):
         )
     if vote == 1:
         extended = min(now + dt.timedelta(hours=report["duration_hours"]),
-                       dt.datetime.fromisoformat(report["created_at"]) + dt.timedelta(hours=48))
+                       dt.datetime.fromisoformat(report["created_at"])
+                       + dt.timedelta(hours=max(48, report["duration_hours"])))
         if extended > dt.datetime.fromisoformat(report["expires_at"]):
             conn.execute(f"UPDATE road_reports SET expires_at = {ph} WHERE id = {ph}",
                          (_iso(extended), report_id))

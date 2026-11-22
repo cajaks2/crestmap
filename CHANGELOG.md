@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.357 - 2026-11-21
+
+- Let community road reports remain visible for 48 or 72 hours, in addition to the existing shorter choices.
+- Allow confirmation handling to respect the selected 72-hour lifetime. No schema migration or reauthentication is required.
+
 ### 0.1.356 - 2026-11-21
 
 - Prevent iOS Safari from zooming into community report fields by using 16-pixel form text.
