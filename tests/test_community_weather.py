@@ -6,7 +6,8 @@ from fastapi.testclient import TestClient
 
 from app import WebSettings, create_app
 from freezing_caution import freezing_caution
-from road_reports import RoadReportError, list_active_reports, submit_report, confirm_report
+from road_reports import (ROAD_REPORT_ACTIONS_TOTAL, RoadReportError, confirm_report,
+                          flag_report, list_active_reports, submit_report)
 from scrape_chp_traffic import connect_database
 from temperature import PRIORITY_POINTS
 
@@ -62,6 +63,35 @@ def test_report_expires_and_confirmation_extends_once(tmp_path):
             raise AssertionError('duplicate confirmation accepted')
 
 
+def test_votes_require_distinct_people_and_hide_bad_report(tmp_path):
+    with connect_database(tmp_path / 'votes.sqlite') as conn:
+        report = submit_report(conn, payload(), {}, '192.0.2.1', NOW)
+        first = flag_report(conn, report['id'], {}, '192.0.2.2', NOW)
+        assert first['downvote_count'] == 1
+        try:
+            flag_report(conn, report['id'], {}, '192.0.2.2', NOW)
+        except RoadReportError as exc:
+            assert exc.code == 'already_flagged'
+        else:
+            raise AssertionError('duplicate downvote accepted')
+        try:
+            flag_report(conn, report['id'], {}, '192.0.2.1', NOW)
+        except RoadReportError as exc:
+            assert exc.code == 'own_report'
+        else:
+            raise AssertionError('owner vote accepted')
+        switched = confirm_report(conn, report['id'], {}, '192.0.2.2', NOW)
+        assert switched['confirmation_count'] == 1
+        assert switched['downvote_count'] == 0
+        for ip in ('192.0.2.3', '192.0.2.4'):
+            assert not flag_report(conn, report['id'], {}, ip, NOW).get('hidden')
+        hidden = flag_report(conn, report['id'], {}, '192.0.2.5', NOW)
+        assert hidden['hidden'] is True
+        assert hidden['confirmation_count'] == 1
+        assert hidden['downvote_count'] == 3
+        assert list_active_reports(conn, 'forest', NOW) == []
+
+
 def test_existing_report_table_gains_owner_key_column(tmp_path):
     database = tmp_path / 'legacy.sqlite'
     with sqlite3.connect(database) as conn:
@@ -70,9 +100,17 @@ def test_existing_report_table_gains_owner_key_column(tmp_path):
             note TEXT, latitude REAL, longitude REAL, observed_at TEXT,
             created_at TEXT, expires_at TEXT, duration_hours INTEGER,
             status TEXT, ip_hash TEXT, user_agent TEXT)''')
+        conn.execute('''CREATE TABLE road_report_confirmations (
+            report_id INTEGER, ip_hash TEXT, created_at TEXT,
+            PRIMARY KEY (report_id, ip_hash))''')
+        conn.execute("INSERT INTO road_report_confirmations VALUES (1, 'old-vote', '2026-11-21')")
     with connect_database(database) as conn:
         columns = {row['name'] for row in conn.execute('PRAGMA table_info(road_reports)')}
+        vote_columns = {row['name'] for row in conn.execute('PRAGMA table_info(road_report_confirmations)')}
+        old_vote = conn.execute("SELECT vote FROM road_report_confirmations WHERE ip_hash = 'old-vote'").fetchone()
     assert 'delete_token_hash' in columns
+    assert 'vote' in vote_columns
+    assert old_vote['vote'] == 1
 
 
 def test_report_api_and_map_controls(tmp_path):
@@ -104,6 +142,40 @@ def test_report_api_and_map_controls(tmp_path):
         assert client.delete(f'/api/v1/road-reports/{report_id}',
                              headers={'X-Report-Delete-Token': delete_token}).status_code == 200
         assert client.get('/api/v1/road-reports?region=forest').json()['reports'] == []
+
+
+def test_report_votes_and_metrics(tmp_path):
+    previous = ROAD_REPORT_ACTIONS_TOTAL.copy()
+    ROAD_REPORT_ACTIONS_TOTAL.clear()
+    try:
+        settings = WebSettings(database=tmp_path / 'metrics.sqlite', database_url=None,
+                               hours=72, base_path='/', public_url='https://crestmap.us/',
+                               google_analytics_id=None, service_version='test')
+        with TestClient(create_app(settings)) as client:
+            report = client.post('/api/v1/road-reports', json=payload()).json()
+            report_id = report['id']
+            assert 'crestmap_community_reports_active{region="forest",category="ice"} 1' in client.get('/metrics').text
+            vote_path = f'/api/v1/road-reports/{report_id}/vote'
+            headers = {'x-forwarded-for': '192.0.2.44'}
+            down = client.post(vote_path, json={'vote': 'down'}, headers=headers)
+            assert down.status_code == 200, down.text
+            assert down.json()['downvote_count'] == 1
+            assert client.post(vote_path, json={'vote': 'down'}, headers=headers).status_code == 409
+            up = client.post(vote_path, json={'vote': 'up'}, headers=headers)
+            assert up.status_code == 200, up.text
+            assert up.json()['confirmation_count'] == 1
+            assert up.json()['downvote_count'] == 0
+            assert client.post(vote_path, json={'vote': 'up'}, headers=headers).status_code == 409
+            assert client.post(vote_path, json={'vote': 'sideways'}, headers=headers).status_code == 400
+            assert client.delete(f'/api/v1/road-reports/{report_id}',
+                                 headers={'X-Report-Delete-Token': report['delete_token']}).status_code == 200
+            metrics = client.get('/metrics').text
+            for action in ('created', 'thumbs_up', 'thumbs_down', 'owner_removed'):
+                assert f'crestmap_community_report_actions_total{{action="{action}",region="forest",category="ice"}} 1' in metrics
+            assert 'crestmap_community_reports_active{region="forest",category="ice"} 0' in metrics
+    finally:
+        ROAD_REPORT_ACTIONS_TOTAL.clear()
+        ROAD_REPORT_ACTIONS_TOTAL.update(previous)
 
 
 def test_accident_report_is_listed_as_community_report(tmp_path):

@@ -101,6 +101,10 @@ CSS = """
     color:#273b2e;font-size:14px;line-height:1.3}
   .community-popup small{display:block;color:#68746b;margin:5px 0}.community-popup button{margin-top:7px;padding:8px 10px;
     border:1px solid #91aa97;border-radius:7px;background:#edf5ec;color:#20553a;font:700 12px system-ui;cursor:pointer}
+  .community-popup-actions{display:flex;gap:6px}.community-popup-actions button{flex:1;min-height:44px;
+    padding:6px;font-size:11px;white-space:nowrap}.community-popup-actions button.is-voted{background:#dcefe0;border-color:#43815c}
+  .community-popup-actions button[data-vote="down"].is-voted{background:#f9e6e1;border-color:#b76a56;color:#8b3428}
+  .community-popup-feedback{display:block;min-height:16px;margin-top:5px;color:#4b6954;font-size:11px}
   @media(max-width:700px){.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
 """
@@ -185,9 +189,13 @@ JS = r"""
       L.DomEvent.disableScrollPropagation(picker);
       let selected = null, picking = false, pin = null;
       const ownerStoreKey = 'crestmap-report-owners-v1';
+      const voteStoreKey = 'crestmap-report-votes-v1';
       let owned = {};
       try { owned = JSON.parse(localStorage.getItem(ownerStoreKey) || '{}') || {}; } catch (_) { owned = {}; }
       const saveOwned = () => { try { localStorage.setItem(ownerStoreKey, JSON.stringify(owned)); } catch (_) {} };
+      let votes = {};
+      try { votes = JSON.parse(localStorage.getItem(voteStoreKey) || '{}') || {}; } catch (_) { votes = {}; }
+      const saveVotes = () => { try { localStorage.setItem(voteStoreKey, JSON.stringify(votes)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
       const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -276,24 +284,47 @@ JS = r"""
               + `<small>Community · unverified · Seen ${escape(time(report.observed_at))}</small>`
               + (report.location_note ? `<div>${escape(report.location_note)}</div>` : '')
               + (report.note ? `<div>${escape(report.note)}</div>` : '')
-              + `<small>Expires ${escape(time(report.expires_at))} · ${report.confirmation_count} confirmation${report.confirmation_count === 1 ? '' : 's'}</small>`;
+              + `<small>Expires ${escape(time(report.expires_at))} · community votes help remove inaccurate reports</small>`;
             const action = document.createElement('button'); action.type='button';
             if (owned[report.id]) {
               action.textContent = 'Remove my report';
               action.addEventListener('click', () => removeMine(report, action));
+              popup.appendChild(action);
             } else {
-              action.textContent='Still there';
-              action.addEventListener('click', async () => {
-                action.disabled = true;
-                try {
-                  const result = await fetch(reportsEndpoint + '/' + report.id + '/confirm', {method:'POST'});
-                  const body = await result.json();
-                  if (!result.ok) throw Error(body.error?.message || 'Could not confirm');
-                  action.textContent = 'Confirmed · thank you'; updateReports();
-                } catch (error) { action.textContent = error.message; }
-              });
+              const actions = document.createElement('div'); actions.className = 'community-popup-actions';
+              const feedback = document.createElement('span'); feedback.className = 'community-popup-feedback';
+              feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
+              const up = document.createElement('button'); up.type = 'button'; up.dataset.vote = 'up';
+              const down = document.createElement('button'); down.type = 'button'; down.dataset.vote = 'down';
+              const updateVoteButtons = current => {
+                up.textContent = `👍 Still there · ${current.confirmation_count}`;
+                down.textContent = `👎 Inaccurate · ${current.downvote_count || 0}`;
+                for (const button of [up, down]) {
+                  const chosen = votes[report.id] === button.dataset.vote;
+                  button.classList.toggle('is-voted', chosen);
+                  button.setAttribute('aria-pressed', String(chosen));
+                }
+              };
+              updateVoteButtons(report);
+              for (const button of [up, down]) {
+                button.addEventListener('click', async () => {
+                  up.disabled = down.disabled = true;
+                  try {
+                    const response = await fetch(reportsEndpoint + '/' + report.id + '/vote', {
+                      method:'POST', headers:{'Content-Type':'application/json'},
+                      body:JSON.stringify({vote:button.dataset.vote})});
+                    const body = await response.json();
+                    if (!response.ok) throw Error(body.error?.message || 'Could not save vote');
+                    votes[report.id] = button.dataset.vote; saveVotes();
+                    if (body.hidden) { map.closePopup(); await updateReports(); return; }
+                    updateVoteButtons(body);
+                    feedback.textContent = 'Vote saved. You can change it.';
+                  } catch (error) { feedback.textContent = error.message; }
+                  finally { up.disabled = down.disabled = false; }
+                });
+              }
+              actions.append(up, down); popup.append(actions, feedback);
             }
-            popup.appendChild(action);
             marker.bindPopup(popup, {className:'community-map-popup', maxWidth:280});
             layer.addLayer(marker);
           }

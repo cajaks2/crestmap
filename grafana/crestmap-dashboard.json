@@ -3642,6 +3642,216 @@
           },
           "showUnfilled": true
         }
+      },
+      {
+        "id": 1016,
+        "type": "row",
+        "title": "Community Reports & Moderation",
+        "collapsed": false,
+        "gridPos": {
+          "x": 0,
+          "y": 135,
+          "w": 24,
+          "h": 1
+        },
+        "panels": []
+      },
+      {
+        "id": 1017,
+        "type": "bargauge",
+        "title": "Active community reports",
+        "gridPos": {
+          "x": 0,
+          "y": 136,
+          "w": 12,
+          "h": 6
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mkJbCvK4z"
+        },
+        "targets": [
+          {
+            "datasource": {
+              "type": "prometheus",
+              "uid": "mkJbCvK4z"
+            },
+            "editorMode": "code",
+            "expr": "crestmap_community_reports_active{site=~\"$site\",job=\"crestmap\"}",
+            "legendFormat": "{{region}} \u00b7 {{category}}",
+            "range": true,
+            "refId": "A"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic"
+            },
+            "custom": {},
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            },
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "options": {
+          "legend": {
+            "calcs": [],
+            "displayMode": "list",
+            "placement": "bottom",
+            "showLegend": true
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "none"
+          }
+        },
+        "description": "Unexpired community reports currently visible on the map, grouped by region and condition."
+      },
+      {
+        "id": 1018,
+        "type": "bargauge",
+        "title": "Community report actions in range",
+        "gridPos": {
+          "x": 12,
+          "y": 136,
+          "w": 12,
+          "h": 6
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mkJbCvK4z"
+        },
+        "targets": [
+          {
+            "datasource": {
+              "type": "prometheus",
+              "uid": "mkJbCvK4z"
+            },
+            "editorMode": "code",
+            "expr": "sum by (action) (increase(crestmap_community_report_actions_total{site=~\"$site\",job=\"crestmap\"}[$__range]))",
+            "legendFormat": "{{action}}",
+            "range": false,
+            "refId": "A",
+            "instant": true
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "color": {
+              "mode": "palette-classic"
+            },
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "fillOpacity": 8,
+              "gradientMode": "none",
+              "showPoints": "never",
+              "spanNulls": false
+            },
+            "mappings": [],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            },
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "options": {
+          "displayMode": "gradient",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "calcs": [
+              "lastNotNull"
+            ],
+            "fields": "",
+            "values": false
+          },
+          "showUnfilled": true
+        },
+        "description": "Successful creates, votes, owner removals, and admin or vote-triggered hides during the selected time range. Counters reset on web process restart."
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "mkJbCvK4z"
+        },
+        "description": "Successful community report actions per minute, including upvotes, downvotes, and automatic hides.",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "lineInterpolation": "linear",
+              "lineWidth": 2,
+              "fillOpacity": 8,
+              "gradientMode": "none",
+              "showPoints": "never",
+              "spanNulls": false
+            },
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {
+                  "color": "green",
+                  "value": null
+                }
+              ]
+            },
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "x": 0,
+          "y": 142,
+          "w": 24,
+          "h": 7
+        },
+        "id": 1019,
+        "options": {
+          "legend": {
+            "displayMode": "table",
+            "placement": "bottom",
+            "calcs": [
+              "lastNotNull"
+            ]
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "targets": [
+          {
+            "datasource": {
+              "type": "prometheus",
+              "uid": "mkJbCvK4z"
+            },
+            "editorMode": "code",
+            "expr": "sum by (action) (rate(crestmap_community_report_actions_total{site=~\"$site\",job=\"crestmap\"}[$__rate_interval])) * 60",
+            "legendFormat": "{{action}}",
+            "range": true,
+            "refId": "A"
+          }
+        ],
+        "title": "Community report activity over time",
+        "type": "timeseries"
       }
     ],
     "refresh": "30s",
@@ -3763,10 +3973,10 @@
     "timezone": "browser",
     "title": "Crestmap Operations",
     "uid": "crestmap-chp-live-map",
-    "version": 22,
-    "description": "Operational dashboard for crestmap.us: incident collectors, weather and temperature refreshes, site traffic, Postgres health, and Web Push delivery."
+    "version": 23,
+    "description": "Operational dashboard for crestmap.us: incident collectors, weather and temperature refreshes, site traffic, Postgres health, Web Push delivery, and community reports."
   },
   "folderUid": "bfo1wv4abcd1cd",
   "overwrite": true,
-  "message": "Replace misleading request gauges with ranked count tables"
+  "message": "Add community report activity and moderation panels"
 }

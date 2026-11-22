@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import math
 import secrets
+from collections import Counter
 
 from comments import client_ip_from_headers, hash_ip, placeholder, strip_html, is_postgres
 from geo_bounds import coordinates_in_region_bounds
@@ -18,6 +19,11 @@ CATEGORIES = {
     "accident": "Accident or crash",
     "other": "Other road hazard",
 }
+REPORT_ACTIONS = ("created", "thumbs_up", "thumbs_down", "owner_removed",
+                  "auto_hidden", "admin_hidden", "admin_deleted")
+ROAD_REPORT_ACTIONS_TOTAL = Counter()
+MIN_DOWNVOTES_TO_HIDE = 3
+MIN_NET_DOWNVOTES_TO_HIDE = 2
 DURATIONS_HOURS = (2, 6, 12, 24)
 OBSERVED_MINUTES_AGO = (0, 15, 30, 60, 120)
 MAX_NOTE_LENGTH = 240
@@ -57,6 +63,7 @@ def ensure_schema(conn):
                 report_id BIGINT NOT NULL REFERENCES road_reports(id) ON DELETE CASCADE,
                 ip_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                vote INTEGER NOT NULL DEFAULT 1,
                 PRIMARY KEY (report_id, ip_hash)
             )
         """)
@@ -83,13 +90,18 @@ def ensure_schema(conn):
                 report_id INTEGER NOT NULL REFERENCES road_reports(id) ON DELETE CASCADE,
                 ip_hash TEXT NOT NULL,
                 created_at TEXT NOT NULL,
+                vote INTEGER NOT NULL DEFAULT 1,
                 PRIMARY KEY (report_id, ip_hash)
             );
         """)
     if is_postgres(conn):
         conn.execute("ALTER TABLE road_reports ADD COLUMN IF NOT EXISTS delete_token_hash TEXT")
+        conn.execute("ALTER TABLE road_report_confirmations ADD COLUMN IF NOT EXISTS vote INTEGER NOT NULL DEFAULT 1")
     elif not any(row["name"] == "delete_token_hash" for row in conn.execute("PRAGMA table_info(road_reports)")):
         conn.execute("ALTER TABLE road_reports ADD COLUMN delete_token_hash TEXT")
+    if not is_postgres(conn) and not any(
+            row["name"] == "vote" for row in conn.execute("PRAGMA table_info(road_report_confirmations)")):
+        conn.execute("ALTER TABLE road_report_confirmations ADD COLUMN vote INTEGER NOT NULL DEFAULT 1")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_road_reports_active ON road_reports(region, status, expires_at)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_road_reports_rate ON road_reports(ip_hash, created_at)")
     conn.commit()
@@ -146,6 +158,7 @@ def _public(row):
     return {key: row[key] for key in (
         "id", "region", "category", "location_note", "note", "latitude", "longitude",
         "observed_at", "created_at", "expires_at", "duration_hours", "confirmation_count",
+        "downvote_count",
     )}
 
 
@@ -156,8 +169,10 @@ def list_active_reports(conn, region, now=None):
     rows = conn.execute(f"""
         SELECT r.id, r.region, r.category, r.location_note, r.note, r.latitude, r.longitude,
                r.observed_at, r.created_at, r.expires_at, r.duration_hours,
-               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id)
-                   AS confirmation_count
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = 1)
+                   AS confirmation_count,
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = -1)
+                   AS downvote_count
         FROM road_reports r
         WHERE r.region = {ph} AND r.status = 'active' AND r.expires_at > {ph}
         ORDER BY r.created_at DESC LIMIT 200
@@ -222,7 +237,7 @@ def remove_report(conn, report_id, delete_token):
     token_hash = hashlib.sha256(delete_token.encode("utf-8")).hexdigest()
     ph = placeholder(conn)
     row = conn.execute(
-        f"SELECT delete_token_hash FROM road_reports WHERE id = {ph} AND status = 'active'",
+        f"SELECT delete_token_hash, region, category FROM road_reports WHERE id = {ph} AND status = 'active'",
         (report_id,),
     ).fetchone()
     if not row or not row["delete_token_hash"] or not secrets.compare_digest(row["delete_token_hash"], token_hash):
@@ -231,52 +246,110 @@ def remove_report(conn, report_id, delete_token):
         f"UPDATE road_reports SET status = 'removed', location_note = NULL, note = NULL, "
         f"delete_token_hash = NULL WHERE id = {ph}", (report_id,),
     )
+    return {"region": row["region"], "category": row["category"]}
 
 
 def confirm_report(conn, report_id, headers, client_host="", now=None):
+    return _vote_report(conn, report_id, headers, client_host, now, 1)
+
+
+def flag_report(conn, report_id, headers, client_host="", now=None):
+    return _vote_report(conn, report_id, headers, client_host, now, -1)
+
+
+def _vote_report(conn, report_id, headers, client_host, now, vote):
     ip_hash = hash_ip(client_ip_from_headers(headers, client_host))
     if not ip_hash:
-        raise RoadReportError("Could not verify this confirmation.", "missing_client")
+        raise RoadReportError("Could not verify this vote.", "missing_client")
     now = _now(now)
     ph = placeholder(conn)
     row = conn.execute(
-        f"SELECT * FROM road_reports WHERE id = {ph} AND status = 'active' AND expires_at > {ph}",
+        f"SELECT * FROM road_reports WHERE id = {ph} AND status = 'active' AND expires_at > {ph}"
+        + (" FOR UPDATE" if is_postgres(conn) else ""),
         (report_id, _iso(now)),
     ).fetchone()
     if not row:
         raise RoadReportError("This report is no longer active.", "not_found")
     report = dict(row)
     if report["ip_hash"] == ip_hash:
-        raise RoadReportError("Your report is already current.", "already_confirmed")
+        raise RoadReportError("You cannot vote on your own report.", "own_report")
     earlier = conn.execute(
-        f"SELECT created_at FROM road_report_confirmations WHERE report_id = {ph} AND ip_hash = {ph}",
+        f"SELECT vote FROM road_report_confirmations WHERE report_id = {ph} AND ip_hash = {ph}",
         (report_id, ip_hash),
     ).fetchone()
+    if earlier and earlier["vote"] == vote:
+        code = "already_confirmed" if vote == 1 else "already_flagged"
+        raise RoadReportError("You already gave this report that vote.", code)
     if earlier:
-        raise RoadReportError("You have already confirmed this report.", "already_confirmed")
-    conn.execute(
-        f"INSERT INTO road_report_confirmations (report_id, ip_hash, created_at) VALUES ({ph}, {ph}, {ph})",
-        (report_id, ip_hash, _iso(now)),
-    )
-    extended = min(now + dt.timedelta(hours=report["duration_hours"]),
-                   dt.datetime.fromisoformat(report["created_at"]) + dt.timedelta(hours=48))
-    if extended > dt.datetime.fromisoformat(report["expires_at"]):
-        conn.execute(f"UPDATE road_reports SET expires_at = {ph} WHERE id = {ph}",
-                     (_iso(extended), report_id))
+        conn.execute(
+            f"UPDATE road_report_confirmations SET vote = {ph}, created_at = {ph} "
+            f"WHERE report_id = {ph} AND ip_hash = {ph}",
+            (vote, _iso(now), report_id, ip_hash),
+        )
+    else:
+        conn.execute(
+            f"INSERT INTO road_report_confirmations (report_id, ip_hash, created_at, vote) "
+            f"VALUES ({ph}, {ph}, {ph}, {ph})",
+            (report_id, ip_hash, _iso(now), vote),
+        )
+    if vote == 1:
+        extended = min(now + dt.timedelta(hours=report["duration_hours"]),
+                       dt.datetime.fromisoformat(report["created_at"]) + dt.timedelta(hours=48))
+        if extended > dt.datetime.fromisoformat(report["expires_at"]):
+            conn.execute(f"UPDATE road_reports SET expires_at = {ph} WHERE id = {ph}",
+                         (_iso(extended), report_id))
+    else:
+        counts = conn.execute(
+            f"SELECT SUM(CASE WHEN vote = 1 THEN 1 ELSE 0 END) AS upvotes, "
+            f"SUM(CASE WHEN vote = -1 THEN 1 ELSE 0 END) AS downvotes "
+            f"FROM road_report_confirmations WHERE report_id = {ph}", (report_id,),
+        ).fetchone()
+        upvotes, downvotes = int(counts["upvotes"] or 0), int(counts["downvotes"] or 0)
+        if downvotes >= MIN_DOWNVOTES_TO_HIDE and downvotes - upvotes >= MIN_NET_DOWNVOTES_TO_HIDE:
+            conn.execute(f"UPDATE road_reports SET status = 'hidden' WHERE id = {ph}", (report_id,))
+            return {"id": report_id, "region": report["region"], "category": report["category"],
+                    "confirmation_count": upvotes, "downvote_count": downvotes, "hidden": True}
     rows = list_active_reports(conn, report["region"], now=now)
     return next(row for row in rows if row["id"] == report_id)
 
 
 def moderation_rows(conn, limit=100):
-    rows = conn.execute("SELECT * FROM road_reports ORDER BY created_at DESC LIMIT %s" % int(limit)).fetchall()
+    rows = conn.execute("""
+        SELECT r.*,
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = 1)
+                   AS confirmation_count,
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = -1)
+                   AS downvote_count
+        FROM road_reports r ORDER BY r.created_at DESC LIMIT %s
+    """ % int(limit)).fetchall()
     return [dict(row) for row in rows]
 
 
 def hide_report(conn, report_id):
     ph = placeholder(conn)
+    row = conn.execute(f"SELECT region, category FROM road_reports WHERE id = {ph} AND status = 'active'",
+                       (report_id,)).fetchone()
+    if not row:
+        return None
     conn.execute(f"UPDATE road_reports SET status = 'hidden' WHERE id = {ph}", (report_id,))
+    return {"region": row["region"], "category": row["category"]}
 
 
 def delete_report_admin(conn, report_id):
     ph = placeholder(conn)
+    row = conn.execute(f"SELECT region, category FROM road_reports WHERE id = {ph}",
+                       (report_id,)).fetchone()
+    if not row:
+        return None
     conn.execute(f"DELETE FROM road_reports WHERE id = {ph}", (report_id,))
+    return {"region": row["region"], "category": row["category"]}
+
+
+def active_report_counts(conn, now=None):
+    ph = placeholder(conn)
+    rows = conn.execute(
+        f"SELECT region, category, COUNT(*) AS count FROM road_reports "
+        f"WHERE status = 'active' AND expires_at > {ph} GROUP BY region, category",
+        (_iso(_now(now)),),
+    ).fetchall()
+    return {(row["region"], row["category"]): int(row["count"]) for row in rows}

@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.355 - 2026-11-21
+
+- Add thumbs-up and thumbs-down voting to community road reports. Keep one changeable vote per person per report, prevent owners from voting, and automatically hide reports after three downvotes when downvotes exceed upvotes by two.
+- Export successful report creation, voting, removal, and moderation counters plus active-report gauges to Prometheus. Add community-report panels to the checked-in Grafana dashboard.
+- Add a `vote` column to existing report confirmations; existing confirmations become thumbs-up votes automatically. No reauthentication is required.
+
 ### 0.1.354 - 2026-11-21
 
 - Extend the mobile map into the iPhone safe area to remove the white strip at the bottom, while keeping attribution above the home indicator.

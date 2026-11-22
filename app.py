@@ -29,9 +29,11 @@ from speed_camera_data import CACHE_SECONDS, SpeedCameraUnavailable, load_speed_
 from road_weather import RoadWeatherUnavailable, load_road_weather
 from freezing_caution import freezing_caution
 from road_reports import (
+    ROAD_REPORT_ACTIONS_TOTAL,
     RoadReportError,
     confirm_report,
     delete_report_admin,
+    flag_report,
     hide_report,
     list_active_reports,
     moderation_rows as road_report_moderation_rows,
@@ -2148,6 +2150,7 @@ async def handle_road_report_post(request):
                 request.client.host if request.client else "",
             )
             conn.commit()
+        ROAD_REPORT_ACTIONS_TOTAL[("created", report["region"], report["category"])] += 1
         web.log_event("info", "Community road report submitted", **{
             "event.action": "road_report_submit", "event.outcome": "success",
             "road_report.category": report["category"], "road_report.region": report["region"],
@@ -2170,6 +2173,7 @@ async def handle_road_report_confirm(request, report_id):
                 request.client.host if request.client else "",
             )
             conn.commit()
+        ROAD_REPORT_ACTIONS_TOTAL[("thumbs_up", report["region"], report["category"])] += 1
         return json_response(report, cache_control="no-store")
     except RoadReportError as exc:
         return api_error(str(exc), exc.code, 404 if exc.code == "not_found" else 400)
@@ -2178,13 +2182,45 @@ async def handle_road_report_confirm(request, report_id):
         return api_error("failed to confirm road report", "server_error", 500)
 
 
+async def handle_road_report_vote(request, report_id):
+    if not same_origin_admin_post(request):
+        return api_error("cross-origin submission is not allowed", "forbidden", 403)
+    try:
+        body = await request.body()
+        if len(body) > 1024:
+            return api_error("vote is too large", "too_large", 413)
+        payload = json.loads(body)
+        vote = payload.get("vote") if isinstance(payload, dict) else None
+        if not isinstance(vote, str) or vote not in {"up", "down"}:
+            return api_error("choose thumbs up or thumbs down", "invalid_vote", 400)
+        with writable_database_connection(request.app) as conn:
+            report = (confirm_report if vote == "up" else flag_report)(
+                conn, report_id, request.headers, request.client.host if request.client else "",
+            )
+            conn.commit()
+        action = "thumbs_up" if vote == "up" else "thumbs_down"
+        ROAD_REPORT_ACTIONS_TOTAL[(action, report["region"], report["category"])] += 1
+        if report.get("hidden"):
+            ROAD_REPORT_ACTIONS_TOTAL[("auto_hidden", report["region"], report["category"])] += 1
+        return json_response(report, cache_control="no-store")
+    except RoadReportError as exc:
+        code = 404 if exc.code == "not_found" else 409 if exc.code.startswith("already_") else 400
+        return api_error(str(exc), exc.code, code)
+    except (ValueError, UnicodeDecodeError):
+        return api_error("invalid JSON vote", "invalid_json", 400)
+    except Exception as exc:
+        web.log_exception("Failed to vote on road report", exc)
+        return api_error("failed to vote on road report", "server_error", 500)
+
+
 async def handle_road_report_delete(request, report_id):
     if not same_origin_admin_post(request):
         return api_error("cross-origin request is not allowed", "forbidden", 403)
     try:
         with writable_database_connection(request.app) as conn:
-            remove_report(conn, report_id, request.headers.get("x-report-delete-token"))
+            report = remove_report(conn, report_id, request.headers.get("x-report-delete-token"))
             conn.commit()
+        ROAD_REPORT_ACTIONS_TOTAL[("owner_removed", report["region"], report["category"])] += 1
         return json_response({"removed": True}, cache_control="no-store")
     except RoadReportError as exc:
         return api_error(str(exc), exc.code, 403)
@@ -2205,7 +2241,7 @@ def handle_admin_road_reports_get(request, send_body=True):
     for row in rows:
         label = {
             "ice": "Black ice", "water": "Water across road", "snow": "Snow or slush",
-            "debris": "Rock or debris", "other": "Other road hazard",
+            "debris": "Rock or debris", "accident": "Accident or crash", "other": "Other road hazard",
         }.get(row["category"], row["category"])
         cards.append(
             '<article style="border:1px solid #d8ddd2;border-radius:10px;padding:14px;margin:12px 0">'
@@ -2213,7 +2249,8 @@ def handle_admin_road_reports_get(request, send_body=True):
             f'<p>{html.escape(row["location_note"] or "")}</p>'
             f'<p>{html.escape(row["note"] or "")}</p>'
             f'<small>{html.escape(row["region"])} · {row["latitude"]:.5f}, {row["longitude"]:.5f}'
-            f' · Seen {html.escape(row["observed_at"])} · Expires {html.escape(row["expires_at"])}</small>'
+            f' · Seen {html.escape(row["observed_at"])} · Expires {html.escape(row["expires_at"])}'
+            f' · 👍 {row["confirmation_count"]} · 👎 {row["downvote_count"]}</small>'
             + (f'<form method="post"><input type="hidden" name="id" value="{row["id"]}">'
                '<button type="submit" name="action" value="hide">Hide report</button>'
                '<button type="submit" name="action" value="delete" style="margin-left:8px;color:#9a3022">Delete permanently</button>'
@@ -2247,12 +2284,15 @@ async def handle_admin_road_reports_post(request):
     with writable_database_connection(request.app) as conn:
         action = (fields.get("action") or ["hide"])[-1]
         if action == "delete":
-            delete_report_admin(conn, report_id)
+            report = delete_report_admin(conn, report_id)
         elif action == "hide":
-            hide_report(conn, report_id)
+            report = hide_report(conn, report_id)
         else:
             return byte_response(b"Bad Request\n", "text/plain; charset=utf-8", status_code=400)
         conn.commit()
+    if report:
+        metric_action = "admin_deleted" if action == "delete" else "admin_hidden"
+        ROAD_REPORT_ACTIONS_TOTAL[(metric_action, report["region"], report["category"])] += 1
     return handle_admin_road_reports_get(request)
 
 
@@ -2436,6 +2476,9 @@ def create_app(settings=None):
         report_match = re.fullmatch(r"(?:/api/v1/road-reports|" + re.escape(reports_path) + r")/(\d+)/confirm", _path(request))
         if report_match:
             return await handle_road_report_confirm(request, int(report_match.group(1)))
+        report_match = re.fullmatch(r"(?:/api/v1/road-reports|" + re.escape(reports_path) + r")/(\d+)/vote", _path(request))
+        if report_match:
+            return await handle_road_report_vote(request, int(report_match.group(1)))
         if _path(request) == admin_path(settings).replace("/comments", "/road-reports"):
             return await handle_admin_road_reports_post(request)
         if _path(request) == push_subscription_path(settings):

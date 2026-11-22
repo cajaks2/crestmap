@@ -21,6 +21,12 @@ from push_notifications import (
     REGIONS as PUSH_AREAS,
     SOURCES as PUSH_SOURCES,
 )
+from road_reports import (
+    CATEGORIES as ROAD_REPORT_CATEGORIES,
+    REPORT_ACTIONS,
+    ROAD_REPORT_ACTIONS_TOTAL,
+    active_report_counts,
+)
 from generate_live_map import (
     age_wildweb_incident,
     collapse_duplicate_incidents,
@@ -453,6 +459,7 @@ def load_push_metric_status(conn):
 
 def prometheus_metrics(database, database_url, hours, conn=None, pool_stats=None):
     comments_pending = 0
+    community_active = {}
     push_status = empty_push_metric_status()
     aircraft_status = None
     visible_aircraft = 0
@@ -484,6 +491,7 @@ def prometheus_metrics(database, database_url, hours, conn=None, pool_stats=None
                 for region in METRIC_REGIONS
             }
             comments_pending = pending_count(conn)
+            community_active = active_report_counts(conn)
             push_status = load_push_metric_status(conn)
             aircraft_status = load_tracker_status(conn)
             visible_aircraft = len(load_visible_aircraft(conn))
@@ -848,6 +856,25 @@ def prometheus_metrics(database, database_url, hours, conn=None, pool_stats=None
             metric_line("crestmap_comments_pending", comments_pending),
         ]
     )
+    lines.extend([
+        "# HELP crestmap_community_report_actions_total Successful community report actions since web process start.",
+        "# TYPE crestmap_community_report_actions_total counter",
+    ])
+    for action in REPORT_ACTIONS:
+        for region in METRIC_REGIONS:
+            for category in ROAD_REPORT_CATEGORIES:
+                labels = {"action": action, "region": region, "category": category}
+                lines.append(metric_line("crestmap_community_report_actions_total",
+                                         ROAD_REPORT_ACTIONS_TOTAL.get((action, region, category), 0), labels))
+    lines.extend([
+        "# HELP crestmap_community_reports_active Unexpired community reports visible on the public map.",
+        "# TYPE crestmap_community_reports_active gauge",
+    ])
+    for region in METRIC_REGIONS:
+        for category in ROAD_REPORT_CATEGORIES:
+            lines.append(metric_line("crestmap_community_reports_active",
+                                     community_active.get((region, category), 0),
+                                     {"region": region, "category": category}))
     camera = speed_camera_metrics_snapshot()
     lines.extend([
         "# HELP crestmap_speed_camera_arcgis_refresh_total ArcGIS camera snapshot refreshes by outcome.",

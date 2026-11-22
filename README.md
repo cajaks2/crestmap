@@ -344,6 +344,8 @@ POST /api/v1/incidents/{event_key}/comments
 
 The public `GET` endpoint returns approved comments. The public `POST` endpoint accepts anonymous comments and publishes them immediately by default. Comment bodies are plain text only, stripped of HTML, capped at 750 characters, and protected by a honeypot plus IP/user-agent rate limits. Optional contact information is stored for moderation but is never returned by the public API. Set `COMMENT_AUTO_APPROVE=false` to restore pre-publication moderation; this affects future submissions only.
 
+Community road reports accept one thumbs-up or thumbs-down vote per network address per report; a voter can switch their vote. Report owners cannot vote on their own reports. Thumbs-up votes extend report visibility within the existing 48-hour cap. An active report is automatically hidden when it has at least three downvotes and downvotes exceed upvotes by at least two. Existing confirmations migrate to thumbs-up votes. The voting endpoint is `POST /api/v1/road-reports/{id}/vote` with `{"vote":"up"}` or `{"vote":"down"}`. The older `/confirm` endpoint remains available for existing clients.
+
 Comments can also include up to three photos or one short MP4 video. Photos are resized to a
 maximum 1920-pixel edge and converted to WebP in the visitor's browser before upload. Videos are
 not encoded or transcoded; the browser verifies that they are playable MP4 files and enforces the
@@ -452,6 +454,8 @@ Prometheus metrics:
 | `crestmap_db_pool_requests_waiting` | gauge | Web requests currently waiting for a Postgres pool connection. |
 | `crestmap_comments_submitted_total{outcome}` | counter | Comment submissions grouped by outcome such as `pending`, `rate_limited`, `honeypot`, or validation errors. |
 | `crestmap_comments_pending` | gauge | Comments currently waiting for moderation. |
+| `crestmap_community_report_actions_total{action,region,category}` | counter | Successful report creates, thumbs-up and thumbs-down votes, owner removals, automatic hides, and admin hides/deletes. Counters reset when the web process restarts; use Prometheus `increase` or `rate` for Grafana charts. |
+| `crestmap_community_reports_active{region,category}` | gauge | Unexpired community road reports currently visible on the public map. |
 | `crestmap_push_subscriptions{status}` | gauge | Stored Web Push subscriptions, split into active and inactive records. |
 | `crestmap_push_subscription_sources{source}` | gauge | Active subscriptions selecting CHP or WildWeb alerts. |
 | `crestmap_push_subscription_areas{area}` | gauge | Active subscriptions selecting Forest, Crest/west, or Malibu. |
