@@ -63,7 +63,7 @@ CSS = """
   .report-mine-item{padding:9px 0;border-bottom:1px solid #e3eae1}.report-mine-item button{border:1px solid #bca59c;
     border-radius:7px;padding:6px 9px;background:#fff8f5;color:#953c2a;font-weight:700;cursor:pointer}
   .report-panel label{display:block;margin:9px 0 4px;font-weight:700}
-  .report-panel input,.report-panel select,.report-panel textarea{box-sizing:border-box;width:100%;font:inherit;
+  .report-panel input,.report-panel select,.report-panel textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;
     border:1px solid #b9c9bb;border-radius:8px;padding:8px;background:white;color:#26392d}
   .report-panel textarea{min-height:60px;resize:vertical}.report-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .report-actions{position:sticky;bottom:-16px;z-index:2;display:flex;gap:8px;align-items:center;

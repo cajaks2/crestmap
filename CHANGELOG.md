@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.356 - 2026-11-21
+
+- Prevent iOS Safari from zooming into community report fields by using 16-pixel form text.
+- Hide the mobile incident-list control while the report form or location picker is open so it cannot overlap report actions.
+- No schema migration or reauthentication is required.
+
 ### 0.1.355 - 2026-11-21
 
 - Add thumbs-up and thumbs-down voting to community road reports. Keep one changeable vote per person per report, prevent owners from voting, and automatically hide reports after three downvotes when downvotes exceed upvotes by two.

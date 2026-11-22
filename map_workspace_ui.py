@@ -88,6 +88,9 @@ MAP_WORKSPACE_CSS = """
       #app[data-map-list="open"] .mobile-map-toolbar,
       #app[data-map-list="expanded"] .mobile-map-toolbar {
         opacity: 0; pointer-events: none; transform: translate(-50%, 12px); }
+      #app:has(.report-panel:not([hidden])) .mobile-map-toolbar,
+      #app:has(.report-picker:not([hidden])) .mobile-map-toolbar {
+        opacity: 0; pointer-events: none; transform: translate(-50%, 12px); }
       .mobile-map-toolbar button, .map-sheet-controls button { min-width: 44px; min-height: 44px;
         border: 0; border-radius: 7px; background: transparent; color: #245939; font: inherit; cursor: pointer; }
       #map-list-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px;
