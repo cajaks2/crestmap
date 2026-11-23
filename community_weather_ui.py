@@ -29,11 +29,6 @@ CSS = """
   .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
     color:inherit;font:700 11px/34px system-ui;text-align:left;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis;cursor:pointer}
-  .freezing-map-close{flex:none;height:27px;margin-right:4px;padding:0 8px;
-    border:1px solid #8bb8cb;border-radius:6px;background:#dceef6;color:#225a74;
-    font:700 10px system-ui;white-space:nowrap;cursor:pointer}
-  .freezing-map-close[hidden]{display:none}
-  .freezing-map-close:hover,.freezing-map-close:focus-visible{background:#c4e3f1}
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
@@ -154,7 +149,6 @@ CSS = """
 HTML = """
       <div class="freezing-banner" id="freezing-banner" hidden>
         <button type="button" class="freezing-caution" id="freezing-caution"></button>
-        <button type="button" class="freezing-map-close" id="freezing-map-close" aria-label="Hide freezing locations from map" hidden>Hide map</button>
         <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
       </div>
       <button type="button" class="freezing-chip" id="freezing-restore" aria-label="Show freezing warning" hidden><span class="freezing-chip-short">❄ Ice</span><span class="freezing-chip-long"> warning</span></button>
@@ -217,7 +211,6 @@ JS = r"""
       const caution = document.getElementById('freezing-caution');
       const dismissFreezing = document.getElementById('freezing-dismiss');
       const restoreFreezing = document.getElementById('freezing-restore');
-      const freezingMapClose = document.getElementById('freezing-map-close');
       const layerMenu = map.getContainer().querySelector('.map-layer-menu');
       const topLeftControls = document.createElement('div');
       topLeftControls.className = 'map-top-left-controls';
@@ -234,7 +227,7 @@ JS = r"""
         mapRoot.classList.toggle('map-alert-compact', alertRoom < 205);
         mapRoot.classList.toggle('map-alert-tiny', alertRoom < 120);
         if (caution.dataset.fullLabel) {
-          caution.textContent = mapRoot.clientWidth < 360 && !freezingMapClose.hidden
+          caution.textContent = mapRoot.clientWidth < 360
             ? caution.dataset.shortLabel : caution.dataset.fullLabel;
         }
       }
@@ -388,7 +381,6 @@ JS = r"""
         freezingMapVisible = false;
         freezingLayer.clearLayers();
         map.removeLayer(freezingLayer);
-        freezingMapClose.hidden = true;
         syncTopControlRoom();
       }
       function renderFreezingMap() {
@@ -413,24 +405,19 @@ JS = r"""
           freezingLayer.addLayer(marker);
         }
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
-        freezingMapClose.setAttribute('aria-label', `Hide ${points.length} freezing locations from map`);
-        freezingMapClose.hidden = false;
         syncTopControlRoom();
       }
-      function showFreezingMap() {
+      function showFreezingMap(focus = false) {
         if (!freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
         if (!points.length) return;
         freezingMapVisible = true;
         renderFreezingMap();
-        map.fitBounds(freezingLayer.getBounds(), {
+        if (focus) map.fitBounds(freezingLayer.getBounds(), {
           paddingTopLeft:[20, 165], paddingBottomRight:[20, 90], maxZoom:13
         });
       }
-      document.getElementById('freezing-map-close').addEventListener('click', event => {
-        event.stopPropagation(); clearFreezingMap();
-      });
       async function removeMine(report, button) {
         if (!owned[report.id]) return;
         if (!window.confirm('Remove this report from the public map?')) return;
@@ -478,16 +465,17 @@ JS = r"""
           caution.dataset.shortLabel = data.status === 'current' ? '❄ Ice possible'
             : data.status === 'recent' ? '❄ Ice may linger' : '❄ Ice forecast';
           syncTopControlRoom();
-          caution.setAttribute('aria-label', `${caution.dataset.fullLabel}. ${data.count} modeled cold-air road locations. Show on map.`);
+          caution.setAttribute('aria-label', `${caution.dataset.fullLabel}. ${data.count} modeled cold-air road locations. Focus on map.`);
           freezingData = data;
-          if (freezingMapVisible) renderFreezingMap();
           const dismissed = Boolean(freezeDismissed && freezeDismissed.status === data.status
             && Number(freezeDismissed.until) > Date.now());
           freezingBanner.hidden = dismissed;
           restoreFreezing.hidden = !dismissed;
-        } catch (_) { freezingBanner.hidden = true; restoreFreezing.hidden = true; }
+          if (dismissed) clearFreezingMap();
+          else showFreezingMap();
+        } catch (_) { freezingBanner.hidden = true; restoreFreezing.hidden = true; clearFreezingMap(); }
       }
-      caution.addEventListener('click', event => { event.stopPropagation(); showFreezingMap(); });
+      caution.addEventListener('click', event => { event.stopPropagation(); showFreezingMap(true); });
       dismissFreezing.addEventListener('click', event => {
         event.stopPropagation();
         freezeDismissed = {status:caution.dataset.status, until:Date.now() + 6*60*60*1000};
@@ -502,7 +490,7 @@ JS = r"""
         try { localStorage.removeItem(freezeDismissKey); } catch (_) {}
         restoreFreezing.hidden = true;
         freezingBanner.hidden = false;
-        showFreezingMap();
+        showFreezingMap(true);
       });
       async function shareReport(report, button) {
         const url = new URL(window.location.pathname, window.location.origin);

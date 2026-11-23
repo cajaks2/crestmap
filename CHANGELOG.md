@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.370 - 2026-11-23
+
+- Show the blue freezing road contour and sample pins whenever the ice warning is visible. Dismissing the warning clears the map highlight; restoring it brings the highlight back. Remove the separate Hide map button. No schema migration or reauthentication is required.
+
 ### 0.1.369 - 2026-11-23
 
 - Tapping the freezing warning now highlights the affected road locations directly, without an intermediate details card. The map retains modeled-air and observation-time context in its point popups.

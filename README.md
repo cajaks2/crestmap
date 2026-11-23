@@ -530,11 +530,11 @@ remain authoritative for posted closures and chain controls.
 The freezing caution names road samples with current, recently freezing, or
 forecast freezing modeled air temperatures. Recent freezing covers the past 48
 hours; the caution still refers to possible lingering ice rather than measured
-road conditions. Tap the caution to fit and highlight every selected road sample.
-A blue contour follows detailed
+road conditions. When the caution is visible, its blue contour and sample pins
+are visible too. Tap the caution to center the highlighted locations. A blue contour follows detailed
 OpenStreetMap road geometry where available, extending roughly 1.5 miles on
 either side of each cold sample. Nearby cold stretches on the same road join
-across gaps of up to 15 km. **Hide map** clears the contour and pins while keeping
-the caution visible; the X dismisses the caution to a compact Ice warning chip.
+across gaps of up to 15 km. The X dismisses the caution and clears the contour
+and pins; the compact Ice warning chip restores them.
 These are modeled air-temperature estimates, not observed ice or
 pavement temperatures.
