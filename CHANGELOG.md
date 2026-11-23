@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.364 - 2026-11-22
+
+- Align the collapsed Ice warning chip with Layers, Report, and Locate. Shorten its visible label on narrow phones so all four controls fit.
+- Keep NWS advisory banners and expanded details on their own row below the map controls. No schema migration or reauthentication is required.
+
 ### 0.1.363 - 2026-11-22
 
 - Collapse a dismissed freezing banner into a compact Ice warning chip. Tap the chip to restore the banner and details immediately while freezing guidance remains active.

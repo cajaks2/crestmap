@@ -10,10 +10,11 @@ CSS = """
   .freezing-banner{display:flex;align-items:center;z-index:1002;border:1px solid #a7c5d4;border-radius:9px;
     background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629}
   .freezing-banner[hidden]{display:none}
-  .freezing-chip{box-sizing:border-box;position:absolute;top:58px;left:12px;z-index:1002;
-    min-height:36px;padding:0 12px;border:1px solid #91bfd2;border-radius:9px;
+  .freezing-chip{box-sizing:border-box;position:absolute;top:12px;left:60px;z-index:1002;
+    height:44px;padding:0 12px;border:1px solid #91bfd2;border-radius:9px;
     background:#eff8fc;box-shadow:0 2px 8px #18202629;color:#25576d;
     font:700 12px system-ui;cursor:pointer}
+  .freezing-chip-short,.freezing-chip-long{white-space:nowrap}
   .freezing-chip[hidden]{display:none}
   .freezing-chip:hover,.freezing-chip:focus-visible{background:#dceef6}
   .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
@@ -22,12 +23,10 @@ CSS = """
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-banner,
-  #map:has(.road-weather-alert:not([hidden])) .freezing-chip{top:100px}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-banner{top:100px}
   .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;
     max-height:calc(100% - 112px);overflow-y:auto}
-  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details,
-  #map:has(.freezing-chip:not([hidden])) .road-weather-alert-details{top:142px}
+  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details{top:142px}
   .freezing-detail{z-index:1003;padding:12px 15px;
     border:1px solid #a7c5d4;border-radius:11px;background:#f8fcfd;box-shadow:0 6px 20px #18202633;
     color:#274453;font:12px/1.45 system-ui}
@@ -149,8 +148,9 @@ CSS = """
   .community-popup-actions button[data-vote="down"].is-voted{background:#f9e6e1;border-color:#b76a56;color:#8b3428}
   .community-popup-feedback{display:block;min-height:16px;margin-top:5px;color:#4b6954;font-size:11px}
   .community-popup .community-share{display:block;width:100%;min-height:40px;margin-top:9px}
-  @media(max-width:700px){.report-panel{bottom:130px;right:8px;
+  @media(max-width:700px){.freezing-chip{left:102px}.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
+  @media(max-width:360px){.freezing-chip-long{display:none}}
 """
 
 HTML = """
@@ -158,7 +158,7 @@ HTML = """
         <button type="button" class="freezing-caution" id="freezing-caution"></button>
         <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
       </div>
-      <button type="button" class="freezing-chip" id="freezing-restore" aria-label="Show freezing warning" hidden>❄ Ice warning</button>
+      <button type="button" class="freezing-chip" id="freezing-restore" aria-label="Show freezing warning" hidden><span class="freezing-chip-short">❄ Ice</span><span class="freezing-chip-long"> warning</span></button>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
       <div class="freezing-map-toolbar" id="freezing-map-toolbar" hidden>
         <span id="freezing-map-count">Modeled freezing road locations</span>
