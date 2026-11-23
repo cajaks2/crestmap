@@ -135,7 +135,7 @@ ROAD_WEATHER_JS = r"""
           const alert = alerts[0];
           const expiry = new Date(alert.expires);
           const expiryCopy = Number.isNaN(expiry.getTime()) ? "" : `Expires ${new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }).format(expiry)}`;
-          alertBadge.textContent = `NWS · ${alert.event}`;
+          alertBadge.textContent = `NWS · ${alert.event.split(/\s+for\s+/i)[0]}`;
           alertBadge.title = `${alert.event} — tap for details`;
           alertBadge.setAttribute("aria-label", `${alert.event}. Tap for details.`);
           alertDetails.innerHTML = `<button type="button" aria-label="Close advisory details">×</button><strong>${escapeHtml(alert.event)}</strong><span>${escapeHtml(alert.headline)}</span><span>${escapeHtml(alert.area)}${expiryCopy ? ` · ${escapeHtml(expiryCopy)}` : ""}</span>`;

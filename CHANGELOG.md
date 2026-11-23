@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.368 - 2026-11-23
+
+- Place NWS alert badges in the top map control row when the map pane has room; keep them on a separate row on narrow phones and compact desktop panes. Shorten long badge text while preserving the full alert in details and accessibility labels.
+- Stack temperature retry status below active alerts, keep alert details scrollable on short screens, and shorten the visible Ice label when its map action would clip the text. Compact the connection label on the smallest phones. No schema migration or reauthentication is required.
+
 ### 0.1.367 - 2026-11-23
 
 - Extend modeled recent-freezing road guidance from 12 to 48 hours, so the caution can remain after a cold period even when current air temperatures rise slightly above freezing.

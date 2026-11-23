@@ -87,20 +87,27 @@ TEMPERATURE_CSS = """
       .temperature-popup__note { display: inline; margin-top: 0; font-size: inherit; line-height: inherit; }
     }
     .temperature-load-status {
-      position: absolute; left: 50%; top: 54px; z-index: 1000; display: none;
-      align-items: center; gap: 7px; max-width: calc(100% - 110px); padding: 6px 9px;
+      box-sizing: border-box; position: absolute; left: 12px; right: 12px; top: 58px;
+      z-index: 1000; display: none; min-height: 36px;
+      align-items: center; gap: 7px; padding: 5px 7px 5px 12px;
       border: 1px solid #c8cec3; border-radius: 9px; background: rgba(251,252,248,.96);
       color: #4b554a; box-shadow: 0 1px 5px rgba(24,32,38,.16);
       font: 600 11px/15px -apple-system, BlinkMacSystemFont, sans-serif;
-      transform: translateX(-50%);
     }
     .temperature-load-status.is-visible { display: flex; }
+    #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])) .temperature-load-status,
+    #map:has(.freezing-banner:not([hidden])) .temperature-load-status { top: 100px; }
+    #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])):has(.freezing-banner:not([hidden]))
+      .temperature-load-status { top: 142px; }
+    #map:has(.road-weather-alert-details:not([hidden]), .freezing-detail:not([hidden]))
+      .temperature-load-status { display: none; }
     .temperature-load-action, .temperature-load-dismiss {
       border: 0; background: transparent; color: inherit; font: inherit;
     }
-    .temperature-load-action { display: flex; align-items: center; gap: 7px; padding: 0; text-align: left; }
+    .temperature-load-action { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; padding: 0; text-align: left; }
     .temperature-load-status.is-error .temperature-load-action:not(:disabled) { cursor: pointer; color: #34483b; }
-    .temperature-load-dismiss { display: none; margin-left: 4px; padding: 0 2px; cursor: pointer; font-size: 16px; line-height: 15px; }
+    .temperature-load-dismiss { display: none; flex: none; width: 28px; min-height: 28px; padding: 0;
+      cursor: pointer; font-size: 18px; line-height: 28px; }
     .temperature-load-status.is-error .temperature-load-dismiss { display: block; }
     .temperature-load-spinner {
       width: 10px; height: 10px; flex: 0 0 auto; border: 2px solid #b9c3b8;
@@ -175,7 +182,7 @@ TEMPERATURE_JS = r"""
         retryButton.disabled = !initialError || waitSeconds > 0 || !navigator.onLine;
         retryButton.querySelector("span:last-child").textContent = initialError
           ? !navigator.onLine ? "Offline · retrying when connected"
-            : waitSeconds ? `Temperatures unavailable · Retrying in ${waitSeconds}s`
+            : waitSeconds ? `Temperatures unavailable · Retry ${waitSeconds}s`
             : "Temperatures unavailable · Tap to retry"
           : "Loading temperatures…";
       }

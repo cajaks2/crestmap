@@ -158,6 +158,10 @@ MAP_WORKSPACE_CSS = """
       #map-sheet-preview .sheet-update { -webkit-line-clamp: 1; }
       #app[data-map-sheet="expanded"] #details { height: 50%; max-height: 100%; z-index: 850; }
     }
+    @media (max-width: 360px) {
+      #mobile-connection-status [aria-hidden="true"]:not(i),
+      #mobile-polled-at { display: none; }
+    }
 """
 
 MAP_WORKSPACE_HTML = """

@@ -335,13 +335,13 @@ def test_endpoint_and_local_render(tmp_path, monkeypatch, region):
     assert "Roads + terrain highs/lows" in rendered
     assert "Loading temperatures…" in rendered
     assert "Temperatures unavailable · Tap to retry" in rendered
-    assert "Retrying in ${waitSeconds}s" in rendered
+    assert "Retry ${waitSeconds}s" in rendered
     assert 'aria-label="Dismiss temperature status"' in rendered
     assert 'errorDismissed = true' in rendered
     assert "scheduleRetry(retryAfter || 10, Boolean(retryAfter))" in rendered
     assert "controller.abort(), 30000" in rendered
     assert 'cache: "no-store"' in rendered
-    assert "left: 50%; top: 54px" in rendered
+    assert "left: 12px; right: 12px; top: 58px" in rendered
     assert 'state === "loading" && !points.length' in rendered
     assert "transform: translateX(-50%)" in rendered
     assert "const ageProgress = measured" in rendered

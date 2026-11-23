@@ -10,6 +10,9 @@ CSS = """
   .freezing-banner{display:flex;align-items:center;z-index:1002;border:1px solid #a7c5d4;border-radius:9px;
     background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629}
   .freezing-banner[hidden]{display:none}
+  #map.map-alert-inline .road-weather-alert{top:12px;left:calc(20px + var(--map-left-controls-width, 87px));
+    right:auto;width:max-content;max-width:calc(100% - var(--map-left-controls-width, 87px) - 182px);
+    height:44px;border-radius:9px}
   .map-top-left-controls{position:absolute;top:12px;left:12px;z-index:1004;
     display:flex;align-items:center;gap:8px;max-width:calc(100% - 166px)}
   .map-top-left-controls .map-layer-menu{position:relative;top:auto;left:auto;z-index:auto;flex:none}
@@ -18,6 +21,8 @@ CSS = """
     background:#eff8fc;box-shadow:0 2px 8px #18202629;color:#25576d;
     font:700 12px system-ui;cursor:pointer}
   .freezing-chip-short,.freezing-chip-long{white-space:nowrap}
+  #map.map-controls-tight .freezing-chip{padding:0 6px}
+  #map.map-controls-tight .freezing-chip-long{display:none}
   .freezing-chip[hidden]{display:none}
   .freezing-chip:hover,.freezing-chip:focus-visible{background:#dceef6}
   .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
@@ -31,14 +36,17 @@ CSS = """
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-banner{top:100px}
-  .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;
-    max-height:calc(100% - 112px);overflow-y:auto}
-  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details{top:142px}
+  #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])) .freezing-banner{top:100px}
+  .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;
+    --detail-top:100px;top:var(--detail-top);left:12px;right:12px;
+    max-height:calc(100% - var(--detail-top) - 12px);overflow-y:auto}
+  #map.map-alert-inline .road-weather-alert-details{--detail-top:58px}
+  #map.map-alert-inline:has(.freezing-banner:not([hidden])) .road-weather-alert-details{--detail-top:100px}
+  #map:not(.map-alert-inline):has(.freezing-banner:not([hidden])) .road-weather-alert-details{--detail-top:142px}
   .freezing-detail{z-index:1003;padding:12px 15px;
     border:1px solid #a7c5d4;border-radius:11px;background:#f8fcfd;box-shadow:0 6px 20px #18202633;
     color:#274453;font:12px/1.45 system-ui}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-detail{top:142px}
+  #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])) .freezing-detail{--detail-top:142px}
   .freezing-detail strong{display:block;font-size:14px}.freezing-detail p{margin:6px 0}
   .freezing-show-map{width:100%;min-height:44px;margin-top:10px;border:1px solid #2d718d;
     border-radius:9px;background:#2e7896;color:white;font:700 13px system-ui;cursor:pointer}
@@ -148,7 +156,6 @@ CSS = """
   .community-popup .community-share{display:block;width:100%;min-height:40px;margin-top:9px}
   @media(max-width:700px){.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
-  @media(max-width:360px){.freezing-chip{padding:0 6px}.freezing-chip-long{display:none}}
 """
 
 HTML = """
@@ -225,6 +232,20 @@ JS = r"""
       topLeftControls.className = 'map-top-left-controls';
       layerMenu.before(topLeftControls);
       topLeftControls.append(layerMenu, restoreFreezing);
+      const mapRoot = map.getContainer();
+      function syncTopControlRoom() {
+        mapRoot.classList.toggle('map-controls-tight', mapRoot.clientWidth < 420);
+        const leftWidth = topLeftControls.getBoundingClientRect().width;
+        mapRoot.style.setProperty('--map-left-controls-width', `${leftWidth}px`);
+        mapRoot.classList.toggle('map-alert-inline', mapRoot.clientWidth - leftWidth - 182 >= 190);
+        if (caution.dataset.fullLabel) {
+          caution.textContent = mapRoot.clientWidth < 360 && !freezingMapClose.hidden
+            ? caution.dataset.shortLabel : caution.dataset.fullLabel;
+        }
+      }
+      new ResizeObserver(syncTopControlRoom).observe(mapRoot);
+      new ResizeObserver(syncTopControlRoom).observe(topLeftControls);
+      syncTopControlRoom();
       const panel = document.getElementById('report-panel');
       const picker = document.getElementById('report-picker');
       const status = document.getElementById('report-status');
@@ -373,6 +394,7 @@ JS = r"""
         freezingLayer.clearLayers();
         map.removeLayer(freezingLayer);
         freezingMapClose.hidden = true;
+        syncTopControlRoom();
       }
       function renderFreezingMap() {
         freezingLayer.clearLayers();
@@ -397,6 +419,7 @@ JS = r"""
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
         freezingMapClose.setAttribute('aria-label', `Hide ${points.length} freezing locations from map`);
         freezingMapClose.hidden = false;
+        syncTopControlRoom();
       }
       function showFreezingMap() {
         if (!freezingData) return;
@@ -459,10 +482,13 @@ JS = r"""
             return;
           }
           caution.dataset.status = data.status;
-          caution.textContent = data.status === 'current' ? '❄ Freezing air · ice possible'
+          caution.dataset.fullLabel = data.status === 'current' ? '❄ Freezing air · ice possible'
             : data.status === 'recent' ? '❄ Recent freeze · ice may linger'
             : '❄ Freezing forecast · ice possible';
-          caution.setAttribute('aria-label', `${caution.textContent}. Near ${data.points[0].name}. Tap for details.`);
+          caution.dataset.shortLabel = data.status === 'current' ? '❄ Ice possible'
+            : data.status === 'recent' ? '❄ Ice may linger' : '❄ Ice forecast';
+          syncTopControlRoom();
+          caution.setAttribute('aria-label', `${caution.dataset.fullLabel}. Near ${data.points[0].name}. Tap for details.`);
           const heading = data.status === 'current' ? 'Freezing air temperatures'
             : data.status === 'recent' ? 'Recently freezing air temperatures' : 'Freezing temperatures forecast';
           const summary = data.status === 'recent'

@@ -147,7 +147,7 @@ def test_temperature_retry_respects_server_backoff_and_recovers():
         assert.equal(requests, 1);
         assert.equal(retryButton.disabled, true);
         assert.equal(visibility.visible, true);
-        assert.match(statusText.textContent, /Retrying in [12]s/);
+        assert.match(statusText.textContent, /Retry [12]s/);
         dismissClick();
         assert.equal(visibility.visible, false);
         const retry = [...timers.values()].find(timer => timer.delay === 2000);
