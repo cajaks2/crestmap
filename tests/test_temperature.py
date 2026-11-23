@@ -104,13 +104,13 @@ def test_recent_subfreezing_hours_are_kept_for_road_points_only():
     data = payload()
     for row in data:
         row["hourly"] = {
-            "time": [NOW - 13 * 3600, NOW - 11 * 3600, NOW - 4 * 3600,
-                     NOW - 3600, NOW + 3600],
-            "temperature_2m": [24, 25, 30, 31, 35],
+            "time": [NOW - 49 * 3600, NOW - 48 * 3600, NOW - 13 * 3600,
+                     NOW - 11 * 3600, NOW - 4 * 3600, NOW - 3600, NOW + 3600],
+            "temperature_2m": [20, 24, 25, 28, 30, 31, 35],
         }
     result = weather.parse_estimates(data, "forest", NOW)
     road = result["points"][0]
-    assert [hour["temperature_f"] for hour in road["recent_freezing"]] == [25, 30, 31]
+    assert [hour["temperature_f"] for hour in road["recent_freezing"]] == [24, 25, 28, 30, 31]
     assert road["forecast"][0]["temperature_f"] == 35
     assert all(not point.get("recent_freezing") for point in result["points"] if not point["road"])
 

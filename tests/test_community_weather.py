@@ -40,7 +40,7 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     point['valid_at'] = (NOW - dt.timedelta(hours=2)).isoformat()
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
     point['valid_at'] = NOW.isoformat()
-    point['temperature_f'] = 35
+    point['temperature_f'] = 33
     point['forecast'] = [{'valid_at': (NOW + dt.timedelta(hours=2)).isoformat(),
                           'temperature_f': 29}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
@@ -52,9 +52,9 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     assert recent['status'] == 'recent'
     assert recent['points'][0]['temperature_f'] == 30
     assert recent['points'][0]['latitude'] == ROAD_LAT
-    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=11)).isoformat(), 'temperature_f': 20}]
+    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=48)).isoformat(), 'temperature_f': 24}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'recent'
-    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=13)).isoformat(), 'temperature_f': 20}]
+    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=49)).isoformat(), 'temperature_f': 24}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['road'] = False
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'

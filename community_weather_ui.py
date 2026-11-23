@@ -466,7 +466,7 @@ JS = r"""
           const heading = data.status === 'current' ? 'Freezing air temperatures'
             : data.status === 'recent' ? 'Recently freezing air temperatures' : 'Freezing temperatures forecast';
           const summary = data.status === 'recent'
-            ? `${data.count} road location${data.count === 1 ? '' : 's'} had modeled air temperatures at or below 32°F within the past 12 hours. Ice may linger after the air warms, especially in shade or near water seepage.`
+            ? `${data.count} road location${data.count === 1 ? '' : 's'} had modeled air temperatures at or below 32°F within the past 48 hours. Ice may linger after the air warms, especially in shade or near water seepage.`
             : `${data.count} road location${data.count === 1 ? '' : 's'} at or below 32°F. Cold air can create icy spots, especially where water seeps across the road.`;
           freezingData = data;
           if (freezingMapVisible) renderFreezingMap();

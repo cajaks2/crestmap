@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.367 - 2026-11-23
+
+- Extend modeled recent-freezing road guidance from 12 to 48 hours, so the caution can remain after a cold period even when current air temperatures rise slightly above freezing.
+- Update the Open-Meteo history request and warning copy to match. The caution still indicates possible lingering ice, not measured pavement conditions. No schema migration or reauthentication is required.
+
 ### 0.1.366 - 2026-11-23
 
 - Keep the collapsed Ice warning aligned beside Layers on desktop and mobile, without overlapping the map controls.

@@ -526,7 +526,7 @@ guidance rather than measured pavement conditions; incident and closure sources
 remain authoritative for posted closures and chain controls.
 
 The freezing caution names road samples with current, recently freezing, or
-forecast freezing modeled air temperatures. Recent freezing covers the past 12
+forecast freezing modeled air temperatures. Recent freezing covers the past 48
 hours; the caution still refers to possible lingering ice rather than measured
 road conditions. Open its details and tap **Show on map**
 to fit and highlight every selected road sample. A blue contour follows detailed
