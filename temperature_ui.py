@@ -95,11 +95,11 @@ TEMPERATURE_CSS = """
       font: 600 11px/15px -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .temperature-load-status.is-visible { display: flex; }
-    #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])) .temperature-load-status,
+    #map:not(.map-alert-inline):has(.road-weather-alert-shell:not([hidden])) .temperature-load-status,
     #map:has(.freezing-banner:not([hidden])) .temperature-load-status { top: 100px; }
-    #map:not(.map-alert-inline):has(.road-weather-alert:not([hidden])):has(.freezing-banner:not([hidden]))
+    #map:not(.map-alert-inline):has(.road-weather-alert-shell:not([hidden])):has(.freezing-banner:not([hidden]))
       .temperature-load-status { top: 142px; }
-    #map:has(.road-weather-alert-details:not([hidden]), .freezing-detail:not([hidden]))
+    #map:has(.road-weather-alert-details:not([hidden]))
       .temperature-load-status { display: none; }
     .temperature-load-action, .temperature-load-dismiss {
       border: 0; background: transparent; color: inherit; font: inherit;

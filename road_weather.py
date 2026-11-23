@@ -163,7 +163,16 @@ def parse_forecasts(payload, region, now):
     return points
 
 
-def parse_alerts(payload, region):
+def _alert_time(value):
+    try:
+        parsed = dt.datetime.fromisoformat(value)
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_alerts(payload, region, now=None):
+    now = now or dt.datetime.now(dt.timezone.utc)
     alerts = []
     for feature in (payload.get("features") or []) if isinstance(payload, dict) else []:
         properties = feature.get("properties") or {}
@@ -175,14 +184,26 @@ def parse_alerts(payload, region):
             continue
         if not any(term.casefold() in event.casefold() for term in WEATHER_ALERT_EVENTS):
             continue
+        onset = properties.get("onset") or properties.get("effective")
+        ends = properties.get("ends")
+        ending = _alert_time(ends)
+        if ending is not None and ending <= now:
+            continue
         alerts.append({
             "id": properties.get("id") or feature.get("id"),
             "event": event,
             "severity": properties.get("severity") or "Unknown",
             "headline": properties.get("headline") or event,
             "area": area,
+            "onset": onset,
+            "ends": ends,
             "expires": properties.get("expires") or properties.get("ends"),
         })
+    alerts.sort(key=lambda alert: (
+        bool((start := _alert_time(alert["onset"])) and start > now),
+        {"Extreme": 0, "Severe": 1, "Moderate": 2, "Minor": 3}.get(alert["severity"], 4),
+        0 if region == "malibu" and "malibu" in alert["area"].casefold() else 1,
+    ))
     return alerts[:5]
 
 
@@ -241,7 +262,8 @@ def load_road_weather(region):
         try:
             request = Request("https://api.weather.gov/alerts/active?area=CA", headers={"User-Agent": NWS_USER_AGENT, "Accept": "application/geo+json"})
             with urlopen(request, timeout=8) as response:
-                alerts = parse_alerts(json.loads(response.read(1_000_000)), region)
+                alerts = parse_alerts(json.loads(response.read(1_000_000)), region,
+                                      dt.datetime.fromtimestamp(now, dt.timezone.utc))
             record_provider("road_weather", region, "nws_alerts", "success")
         except Exception as exc:
             nws_outcome = "failure"

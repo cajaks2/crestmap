@@ -175,7 +175,8 @@ def test_report_api_and_map_controls(tmp_path):
         assert "restoreFreezing.hidden = !dismissed" in page.text
         assert "topLeftControls.append(layerMenu, restoreFreezing)" in page.text
         assert 'id="freezing-map-toolbar"' not in page.text
-        assert 'id="freezing-show-map"' in page.text
+        assert 'id="freezing-show-map"' not in page.text
+        assert "caution.addEventListener('click', event => { event.stopPropagation(); showFreezingMap(); })" in page.text
         assert 'id="freezing-map-close"' in page.text
         assert "map.createPane('freezingRoads').style.zIndex = '620'" in page.text
         assert "map.createPane('freezingPoints').style.zIndex = '640'" in page.text

@@ -149,6 +149,27 @@ def test_coastal_alerts_do_not_appear_on_forest_map():
     assert [alert["event"] for alert in weather.parse_alerts(payload, "malibu")] == ["Coastal Flood Advisory"]
 
 
+def test_current_coastal_advisory_precedes_upcoming_watch():
+    now = dt.datetime.fromtimestamp(NOW, dt.timezone.utc)
+    earlier = (now - dt.timedelta(hours=1)).isoformat()
+    later = (now + dt.timedelta(days=2)).isoformat()
+    ended = (now - dt.timedelta(minutes=1)).isoformat()
+    payload = {"features": [
+        {"properties": {"id": "watch", "event": "Coastal Flood Watch",
+                        "areaDesc": "Malibu Coast; Los Angeles County Beaches", "severity": "Moderate",
+                        "onset": later, "ends": (now + dt.timedelta(days=3)).isoformat()}},
+        {"properties": {"id": "advisory", "event": "Coastal Flood Advisory",
+                        "areaDesc": "Malibu Coast; Los Angeles County Beaches", "severity": "Minor",
+                        "onset": earlier, "ends": later}},
+        {"properties": {"id": "old", "event": "Coastal Flood Warning",
+                        "areaDesc": "Malibu Coast; Los Angeles County Beaches", "onset": earlier, "ends": ended}},
+    ]}
+    alerts = weather.parse_alerts(payload, "malibu", now)
+    assert [alert["id"] for alert in alerts] == ["advisory", "watch"]
+    assert alerts[0]["onset"] == earlier
+    assert alerts[0]["ends"] == later
+
+
 def test_load_batches_forecasts_and_keeps_key_server_side(monkeypatch):
     calls = []
     def fetch(request, timeout):

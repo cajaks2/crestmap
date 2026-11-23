@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.369 - 2026-11-23
+
+- Tapping the freezing warning now highlights the affected road locations directly, without an intermediate details card. The map retains modeled-air and observation-time context in its point popups.
+- Keep NWS watches and advisories inline with the map controls, with a compact label when space is tight and a dismiss button that persists for six hours. Current advisories appear before future watches; alert details show the hazard start and end rather than the bulletin expiration. No schema migration or reauthentication is required.
+
 ### 0.1.368 - 2026-11-23
 
 - Place NWS alert badges in the top map control row when the map pane has room; keep them on a separate row on narrow phones and compact desktop panes. Shorten long badge text while preserving the full alert in details and accessibility labels.

@@ -43,13 +43,23 @@ ROAD_WEATHER_CSS = """
       width: 12px; height: 12px; margin: -6px auto 0; transform: rotate(45deg);
       background: #fbfcf8; border: 1px solid #c8cec3;
     }
-    .road-weather-alert {
-      position: absolute; left: 50%; top: 12px; z-index: 1000; height: 36px; max-width: calc(100% - 120px);
-      padding: 0 10px; border: 1px solid #8796a2; border-radius: 999px; background: rgba(251,252,248,.96);
-      color: #465767; box-shadow: 0 2px 8px rgba(24,32,38,.16); cursor: pointer;
-      font: 700 10px/14px -apple-system,BlinkMacSystemFont,sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      transform: translateX(-50%);
-    }
+    .road-weather-alert-shell { display: flex; align-items: center; box-sizing: border-box;
+      border: 1px solid #8796a2; border-radius: 9px; background: rgba(251,252,248,.96);
+      color: #465767; box-shadow: 0 2px 8px rgba(24,32,38,.16); }
+    .road-weather-alert-shell[hidden] { display: none; }
+    .road-weather-alert { flex: 1; min-width: 0; height: 100%; padding: 0 8px; border: 0;
+      background: transparent; color: inherit; cursor: pointer; text-align: left;
+      font: 700 10px/14px -apple-system,BlinkMacSystemFont,sans-serif;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .road-weather-alert .nws-short, .road-weather-alert .nws-tiny { display: none; }
+    #map.map-alert-compact .road-weather-alert .nws-long { display: none; }
+    #map.map-alert-compact .road-weather-alert .nws-short { display: inline; }
+    #map.map-alert-tiny .road-weather-alert .nws-short { display: none; }
+    #map.map-alert-tiny .road-weather-alert .nws-tiny { display: inline; }
+    .road-weather-alert-dismiss { flex: none; width: 30px; height: 30px; padding: 0; margin-right: 3px;
+      border: 0; border-radius: 6px; background: transparent; color: #536977;
+      cursor: pointer; font: 20px/30px sans-serif; }
+    .road-weather-alert-dismiss:hover, .road-weather-alert-dismiss:focus-visible { background: #dfedf3; }
     .road-weather-alert-details {
       position: absolute; left: 56px; right: 56px; top: 54px; z-index: 1002;
       padding: 12px 14px; border: 1px solid rgba(56,74,62,.22); border-radius: 11px;
@@ -84,12 +94,23 @@ ROAD_WEATHER_JS = r"""
       let alerts = [];
       let inFlight = false;
       let popupOpen = false;
+      const dismissKey = `crestmap-nws-dismissed-v1-${currentRegion}`;
+      let dismissedAlerts = null;
+      try { dismissedAlerts = JSON.parse(localStorage.getItem(dismissKey) || 'null'); } catch (_) {}
+      const alertShell = document.createElement("div");
+      alertShell.className = "road-weather-alert-shell";
+      alertShell.hidden = true;
       const alertBadge = document.createElement("button");
       alertBadge.type = "button";
       alertBadge.className = "road-weather-alert";
       alertBadge.setAttribute("aria-expanded", "false");
-      alertBadge.hidden = true;
-      map.getContainer().appendChild(alertBadge);
+      const alertDismiss = document.createElement("button");
+      alertDismiss.type = "button";
+      alertDismiss.className = "road-weather-alert-dismiss";
+      alertDismiss.setAttribute("aria-label", "Dismiss NWS weather alerts for six hours");
+      alertDismiss.textContent = "×";
+      alertShell.append(alertBadge, alertDismiss);
+      map.getContainer().appendChild(alertShell);
       const alertDetails = document.createElement("div");
       alertDetails.className = "road-weather-alert-details";
       alertDetails.hidden = true;
@@ -103,6 +124,12 @@ ROAD_WEATHER_JS = r"""
         event.stopPropagation();
         alertDetails.hidden = !alertDetails.hidden;
         alertBadge.setAttribute("aria-expanded", String(!alertDetails.hidden));
+      });
+      alertDismiss.addEventListener("click", event => {
+        event.stopPropagation();
+        dismissedAlerts = {events: alerts.map(alert => alert.event), until: Date.now() + 6 * 60 * 60 * 1000};
+        try { localStorage.setItem(dismissKey, JSON.stringify(dismissedAlerts)); } catch (_) {}
+        render();
       });
       alertDetails.addEventListener("click", event => {
         event.stopPropagation();
@@ -128,18 +155,29 @@ ROAD_WEATHER_JS = r"""
       function render() {
         if (popupOpen) return;
         layer.clearLayers();
-        alertBadge.hidden = true;
+        alertShell.hidden = true;
         closeAlertDetails();
         if (!enabled) return;
-        if (alerts.length) {
-          const alert = alerts[0];
-          const expiry = new Date(alert.expires);
-          const expiryCopy = Number.isNaN(expiry.getTime()) ? "" : `Expires ${new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }).format(expiry)}`;
-          alertBadge.textContent = `NWS · ${alert.event.split(/\s+for\s+/i)[0]}`;
-          alertBadge.title = `${alert.event} — tap for details`;
-          alertBadge.setAttribute("aria-label", `${alert.event}. Tap for details.`);
-          alertDetails.innerHTML = `<button type="button" aria-label="Close advisory details">×</button><strong>${escapeHtml(alert.event)}</strong><span>${escapeHtml(alert.headline)}</span><span>${escapeHtml(alert.area)}${expiryCopy ? ` · ${escapeHtml(expiryCopy)}` : ""}</span>`;
-          alertBadge.hidden = false;
+        const visibleAlerts = alerts.filter(alert => !(dismissedAlerts
+          && Number(dismissedAlerts.until) > Date.now()
+          && dismissedAlerts.events?.includes(alert.event)));
+        if (visibleAlerts.length) {
+          const alert = visibleAlerts[0];
+          const onset = alert.onset ? new Date(alert.onset) : new Date(NaN);
+          const ends = alert.ends ? new Date(alert.ends) : new Date(NaN);
+          const dateLabel = value => new Intl.DateTimeFormat([], {
+            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+          }).format(value);
+          const upcoming = !Number.isNaN(onset.getTime()) && onset.getTime() > Date.now();
+          const timing = upcoming ? `Starts ${dateLabel(onset)}` : 'In effect now';
+          const endCopy = Number.isNaN(ends.getTime()) ? '' : ` · Through ${dateLabel(ends)}`;
+          const shortEvent = alert.event.split(/\s+/).slice(-2).join(' ');
+          alertBadge.innerHTML = `<span class="nws-long">NWS · ${escapeHtml(alert.event)}</span>`
+            + `<span class="nws-short">${escapeHtml(shortEvent)}</span><span class="nws-tiny">NWS</span>`;
+          alertBadge.title = `${alert.event} — ${timing}; tap for details`;
+          alertBadge.setAttribute("aria-label", `${alert.event}. ${timing}. Tap for details.`);
+          alertDetails.innerHTML = `<button type="button" aria-label="Close advisory details">×</button><strong>${escapeHtml(alert.event)}</strong><span>${escapeHtml(alert.headline)}</span><span>${escapeHtml(alert.area)} · ${escapeHtml(timing)}${escapeHtml(endCopy)}</span>`;
+          alertShell.hidden = false;
         }
         const placed = [];
         const rank = { ice: 5, snow: 4, rain: 3, rain_possible: 2, rain_recent: 1 };

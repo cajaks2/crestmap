@@ -520,16 +520,18 @@ the customer endpoint; the key stays server-side. See
 The map layer menu also includes optional **Road weather** guidance. The server
 batches a lighter set of road and named-location samples through Open-Meteo every
 15 minutes and evaluates the next six hours for rain, modeled snowfall, or
-possible freezing conditions at the sampled elevation. Relevant active National
-Weather Service alerts appear as a compact map banner. These markers are forecast
+possible freezing conditions at the sampled elevation. Relevant National Weather
+Service alerts appear as a compact map badge, with current hazards ahead of upcoming
+watches. Tap the badge for timing and details, or dismiss its alert types for six
+hours. These markers are forecast
 guidance rather than measured pavement conditions; incident and closure sources
 remain authoritative for posted closures and chain controls.
 
 The freezing caution names road samples with current, recently freezing, or
 forecast freezing modeled air temperatures. Recent freezing covers the past 48
 hours; the caution still refers to possible lingering ice rather than measured
-road conditions. Open its details and tap **Show on map**
-to fit and highlight every selected road sample. A blue contour follows detailed
+road conditions. Tap the caution to fit and highlight every selected road sample.
+A blue contour follows detailed
 OpenStreetMap road geometry where available, extending roughly 1.5 miles on
 either side of each cold sample. Nearby cold stretches on the same road join
 across gaps of up to 15 km. **Hide map** clears the contour and pins while keeping
