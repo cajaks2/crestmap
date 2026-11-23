@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.366 - 2026-11-23
+
+- Keep the collapsed Ice warning aligned beside Layers on desktop and mobile, without overlapping the map controls.
+- Put Hide map inside the freezing caution when the blue road contour is active, removing the redundant second bar. No schema migration or reauthentication is required.
+
 ### 0.1.365 - 2026-11-22
 
 - Extend recent modeled freezing guidance from 6 to 12 hours, including the Open-Meteo hourly history request and map caution copy. This keeps shaded-road caution available through more of the day after an overnight freeze.

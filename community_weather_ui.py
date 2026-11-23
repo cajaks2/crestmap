@@ -10,7 +10,10 @@ CSS = """
   .freezing-banner{display:flex;align-items:center;z-index:1002;border:1px solid #a7c5d4;border-radius:9px;
     background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629}
   .freezing-banner[hidden]{display:none}
-  .freezing-chip{box-sizing:border-box;position:absolute;top:12px;left:60px;z-index:1002;
+  .map-top-left-controls{position:absolute;top:12px;left:12px;z-index:1004;
+    display:flex;align-items:center;gap:8px;max-width:calc(100% - 166px)}
+  .map-top-left-controls .map-layer-menu{position:relative;top:auto;left:auto;z-index:auto;flex:none}
+  .freezing-chip{box-sizing:border-box;flex:none;
     height:44px;padding:0 12px;border:1px solid #91bfd2;border-radius:9px;
     background:#eff8fc;box-shadow:0 2px 8px #18202629;color:#25576d;
     font:700 12px system-ui;cursor:pointer}
@@ -20,6 +23,11 @@ CSS = """
   .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
     color:inherit;font:700 11px/34px system-ui;text-align:left;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis;cursor:pointer}
+  .freezing-map-close{flex:none;height:27px;margin-right:4px;padding:0 8px;
+    border:1px solid #8bb8cb;border-radius:6px;background:#dceef6;color:#225a74;
+    font:700 10px system-ui;white-space:nowrap;cursor:pointer}
+  .freezing-map-close[hidden]{display:none}
+  .freezing-map-close:hover,.freezing-map-close:focus-visible{background:#c4e3f1}
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
@@ -35,16 +43,6 @@ CSS = """
   .freezing-show-map{width:100%;min-height:44px;margin-top:10px;border:1px solid #2d718d;
     border-radius:9px;background:#2e7896;color:white;font:700 13px system-ui;cursor:pointer}
   .freezing-show-map:hover,.freezing-show-map:focus-visible{background:#215f79}
-  .freezing-map-toolbar{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;z-index:1002;
-    display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 5px 4px 12px;
-    border:1px solid #91bfd2;border-radius:10px;background:#eff8fc;box-shadow:0 3px 12px #18202633;
-    color:#25576d;font:700 12px system-ui}
-  .freezing-map-toolbar[hidden]{display:none}
-  .freezing-map-toolbar span{flex:1;min-width:0}
-  .freezing-map-toolbar button{flex:none;width:36px;height:36px;border:0;border-radius:7px;
-    background:transparent;color:#315b6d;font:24px/36px system-ui;cursor:pointer}
-  .freezing-map-toolbar button:hover,.freezing-map-toolbar button:focus-visible{background:#dceef6}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-map-toolbar{top:142px}
   .freezing-map-point{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;
     border:2px solid white;border-radius:50%;background:#297c9f;box-shadow:0 0 0 3px #297c9f66,0 2px 8px #18202666;
     color:white;font:17px/1 system-ui}
@@ -148,22 +146,19 @@ CSS = """
   .community-popup-actions button[data-vote="down"].is-voted{background:#f9e6e1;border-color:#b76a56;color:#8b3428}
   .community-popup-feedback{display:block;min-height:16px;margin-top:5px;color:#4b6954;font-size:11px}
   .community-popup .community-share{display:block;width:100%;min-height:40px;margin-top:9px}
-  @media(max-width:700px){.freezing-chip{left:102px}.report-panel{bottom:130px;right:8px;
+  @media(max-width:700px){.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
-  @media(max-width:360px){.freezing-chip-long{display:none}}
+  @media(max-width:360px){.freezing-chip{padding:0 6px}.freezing-chip-long{display:none}}
 """
 
 HTML = """
       <div class="freezing-banner" id="freezing-banner" hidden>
         <button type="button" class="freezing-caution" id="freezing-caution"></button>
+        <button type="button" class="freezing-map-close" id="freezing-map-close" aria-label="Hide freezing locations from map" hidden>Hide map</button>
         <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
       </div>
       <button type="button" class="freezing-chip" id="freezing-restore" aria-label="Show freezing warning" hidden><span class="freezing-chip-short">❄ Ice</span><span class="freezing-chip-long"> warning</span></button>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
-      <div class="freezing-map-toolbar" id="freezing-map-toolbar" hidden>
-        <span id="freezing-map-count">Modeled freezing road locations</span>
-        <button type="button" id="freezing-map-close" aria-label="Clear freezing locations">×</button>
-      </div>
       <button type="button" class="report-open" id="report-open" aria-label="Report a road condition">＋ Report</button>
       <div class="report-picker" id="report-picker" hidden>
         <strong>Place your report pin</strong><span id="report-picker-status">Tap the road where you saw it. Tap again or drag the pin to adjust.</span>
@@ -224,8 +219,12 @@ JS = r"""
       const dismissFreezing = document.getElementById('freezing-dismiss');
       const restoreFreezing = document.getElementById('freezing-restore');
       const detail = document.getElementById('freezing-detail');
-      const freezingMapToolbar = document.getElementById('freezing-map-toolbar');
-      const freezingMapCount = document.getElementById('freezing-map-count');
+      const freezingMapClose = document.getElementById('freezing-map-close');
+      const layerMenu = map.getContainer().querySelector('.map-layer-menu');
+      const topLeftControls = document.createElement('div');
+      topLeftControls.className = 'map-top-left-controls';
+      layerMenu.before(topLeftControls);
+      topLeftControls.append(layerMenu, restoreFreezing);
       const panel = document.getElementById('report-panel');
       const picker = document.getElementById('report-picker');
       const status = document.getElementById('report-status');
@@ -369,12 +368,11 @@ JS = r"""
       try { freezeDismissed = JSON.parse(localStorage.getItem(freezeDismissKey) || 'null'); } catch (_) {}
       L.DomEvent.disableClickPropagation(freezingBanner);
       L.DomEvent.disableClickPropagation(restoreFreezing);
-      L.DomEvent.disableClickPropagation(freezingMapToolbar);
       function clearFreezingMap() {
         freezingMapVisible = false;
         freezingLayer.clearLayers();
         map.removeLayer(freezingLayer);
-        freezingMapToolbar.hidden = true;
+        freezingMapClose.hidden = true;
       }
       function renderFreezingMap() {
         freezingLayer.clearLayers();
@@ -397,8 +395,8 @@ JS = r"""
           freezingLayer.addLayer(marker);
         }
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
-        freezingMapCount.textContent = `Blue road contour · ${points.length} cold-air sample${points.length === 1 ? '' : 's'}`;
-        freezingMapToolbar.hidden = false;
+        freezingMapClose.setAttribute('aria-label', `Hide ${points.length} freezing locations from map`);
+        freezingMapClose.hidden = false;
       }
       function showFreezingMap() {
         if (!freezingData) return;

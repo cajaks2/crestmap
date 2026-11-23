@@ -532,6 +532,7 @@ road conditions. Open its details and tap **Show on map**
 to fit and highlight every selected road sample. A blue contour follows detailed
 OpenStreetMap road geometry where available, extending roughly 1.5 miles on
 either side of each cold sample. Nearby cold stretches on the same road join
-across gaps of up to 15 km. The X clears the contour and pins without dismissing
-the caution. These are modeled air-temperature estimates, not observed ice or
+across gaps of up to 15 km. **Hide map** clears the contour and pins while keeping
+the caution visible; the X dismisses the caution to a compact Ice warning chip.
+These are modeled air-temperature estimates, not observed ice or
 pavement temperatures.
