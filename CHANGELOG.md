@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.361 - 2026-11-22
+
+- Trace the freezing contour along detailed OpenStreetMap highway geometry and connect nearby cold samples on the same road, including the Angeles Crest Highway mile 55–65 stretch. Keep the samples visible as separate pins.
+- No schema migration or reauthentication is required.
+
 ### 0.1.360 - 2026-11-22
 
 - Add a blue road-following contour around modeled freezing samples in the Show on map view. Nearby cold stretches join while gaps remain visible.

@@ -527,8 +527,9 @@ remain authoritative for posted closures and chain controls.
 
 The freezing caution names road samples with current, recently freezing, or
 forecast freezing modeled air temperatures. Open its details and tap **Show on map**
-to fit and highlight every selected road sample. A blue contour follows mapped
-road geometry for roughly 1.5 miles on either side of each cold sample;
-overlapping stretches join. The X clears the contour and pins without dismissing
+to fit and highlight every selected road sample. A blue contour follows detailed
+OpenStreetMap road geometry where available, extending roughly 1.5 miles on
+either side of each cold sample. Nearby cold stretches on the same road join
+across gaps of up to 15 km. The X clears the contour and pins without dismissing
 the caution. These are modeled air-temperature estimates, not observed ice or
 pavement temperatures.

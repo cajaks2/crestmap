@@ -228,6 +228,7 @@ JS = r"""
       map.createPane('freezingRoads').style.zIndex = '430';
       map.getPane('freezingRoads').style.pointerEvents = 'none';
       let freezingData = null, freezingMapVisible = false;
+      const freezingRoads = {...offlineRoads, ...detailedFreezingRoads};
       const freezingRoadNames = currentRegion === 'forest' ? [
         ["Newcomb's Ranch",'crest'], ['Angeles Crest Highway','crest'],
         ['Angeles Forest Highway','forest'], ['Upper Big Tujunga Canyon Road','upper_big_tujunga'],
@@ -248,7 +249,7 @@ JS = r"""
       function roadGeometry(key, lineIndex) {
         const cacheKey = `${key}|${lineIndex}`;
         if (freezingGeometry.has(cacheKey)) return freezingGeometry.get(cacheKey);
-        const line = offlineRoads[key][lineIndex];
+        const line = freezingRoads[key][lineIndex];
         let length = 0;
         const segments = [];
         for (let index = 0; index < line.length - 1; index++) {
@@ -264,10 +265,10 @@ JS = r"""
       }
       function nearestFreezingRoad(point) {
         const key = freezingRoadNames.find(([prefix]) => point.name.startsWith(prefix))?.[1];
-        if (!key || !offlineRoads[key]) return null;
+        if (!key || !freezingRoads[key]) return null;
         const scaleX = Math.cos(point.latitude * Math.PI / 180) * 111320;
         let nearest = null;
-        offlineRoads[key].forEach((_line, lineIndex) => {
+        freezingRoads[key].forEach((_line, lineIndex) => {
           const geometry = roadGeometry(key, lineIndex);
           for (const segment of geometry.segments) {
             const ax = (segment.a[1] - point.longitude) * scaleX;
@@ -315,7 +316,8 @@ JS = r"""
           const merged = [];
           for (const span of spans) {
             const last = merged[merged.length - 1];
-            if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+            // Keep nearby modeled freezing samples connected along the actual road.
+            if (last && span[0] <= last[1] + 15000) last[1] = Math.max(last[1], span[1]);
             else merged.push([...span]);
           }
           for (const [start, end] of merged) {

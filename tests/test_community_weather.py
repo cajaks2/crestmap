@@ -1,15 +1,17 @@
 import base64
 import datetime as dt
+import math
 import sqlite3
 
 from fastapi.testclient import TestClient
 
 from app import WebSettings, create_app
 from freezing_caution import freezing_caution
+from generate_live_map import FREEZING_ROAD_GEOMETRY
 from road_reports import (ROAD_REPORT_ACTIONS_TOTAL, RoadReportError, confirm_report,
                           flag_report, get_active_report, list_active_reports, submit_report)
 from scrape_chp_traffic import connect_database
-from temperature import PRIORITY_POINTS
+from temperature import PRIORITY_POINTS, ROAD_POINTS
 
 
 NOW = dt.datetime(2026, 11, 21, 12, tzinfo=dt.timezone.utc)
@@ -53,6 +55,27 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['road'] = False
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
+
+
+def test_detailed_crest_geometry_tracks_sampled_highway():
+    path = FREEZING_ROAD_GEOMETRY['forest']['crest'][0]
+    assert len(path) > 1000
+    for name, latitude, longitude in ROAD_POINTS['forest']:
+        if not name.startswith('Angeles Crest Highway'):
+            continue
+        scale_x = 111_320 * math.cos(math.radians(latitude))
+        distance = min(
+            math.hypot(ax + fraction * dx, ay + fraction * dy)
+            for first, second in zip(path, path[1:])
+            for ax, ay, dx, dy in [(
+                (first[1] - longitude) * scale_x,
+                (first[0] - latitude) * 111_320,
+                (second[1] - first[1]) * scale_x,
+                (second[0] - first[0]) * 111_320,
+            )]
+            for fraction in [max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))]
+        )
+        assert distance < 15, (name, distance)
 
 
 def test_report_expires_and_confirmation_extends_once(tmp_path):

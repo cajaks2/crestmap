@@ -23,6 +23,11 @@ from incident_marker_icons import INCIDENT_MARKER_SVGS
 from mile_markers import MILE_MARKERS
 
 
+FREEZING_ROAD_GEOMETRY = json.loads(
+    Path(__file__).with_name("freezing_road_geometry.json").read_text(encoding="utf-8")
+)
+
+
 DEFAULT_CENTER = [34.32, -118.12]
 DEFAULT_ZOOM = 10
 REGION_VIEWPORTS = {
@@ -3782,6 +3787,7 @@ def build_html(
           road, [points.map(([, latitude, longitude]) => [latitude, longitude])]
         ]))
       : offlineRoadData;
+    const detailedFreezingRoads = {json.dumps(FREEZING_ROAD_GEOMETRY["forest"] if region == "forest" else {}, separators=(",", ":"))};
     const offlineRegionOutline = {json.dumps(offline_region_outline, separators=(",", ":"))};
     let incidents = [];
     let incidentStackRanks = new Map();
