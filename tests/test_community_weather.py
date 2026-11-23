@@ -171,6 +171,13 @@ def test_report_api_and_map_controls(tmp_path):
         assert 'id="freezing-map-toolbar"' in page.text
         assert 'id="freezing-show-map"' in page.text
         assert 'id="freezing-map-close"' in page.text
+        assert "map.createPane('freezingRoads').style.zIndex = '620'" in page.text
+        assert "map.createPane('freezingPoints').style.zIndex = '640'" in page.text
+        assert "pane:'freezingRoads',interactive:false" in page.text
+        assert '.leaflet-tooltip.freezing-sample-tooltip' in page.text
+        assert "className:'freezing-sample-tooltip'" in page.text
+        assert '.leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper' in page.text
+        assert "className:'freezing-sample-popup'" in page.text
         response = client.post('/api/v1/road-reports', json=payload())
         assert response.status_code == 201, response.text
         report_id = response.json()['id']

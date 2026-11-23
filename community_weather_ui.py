@@ -41,6 +41,22 @@ CSS = """
   .freezing-map-point{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;
     border:2px solid white;border-radius:50%;background:#297c9f;box-shadow:0 0 0 3px #297c9f66,0 2px 8px #18202666;
     color:white;font:17px/1 system-ui}
+  .leaflet-tooltip.freezing-sample-tooltip{position:absolute;box-sizing:border-box;max-width:min(220px,calc(100vw - 32px));
+    white-space:normal;overflow-wrap:break-word;padding:7px 10px;border:1px solid #80b2c7;
+    border-radius:8px;background:#f8fcff;box-shadow:0 3px 12px #20374455;
+    color:#1f4d61;font:700 12px/1.35 system-ui;pointer-events:none}
+  .leaflet-tooltip.freezing-sample-tooltip::before{display:none}
+  .leaflet-popup.freezing-sample-popup{position:absolute}
+  .leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper{box-sizing:border-box;
+    width:min(240px,calc(100vw - 40px));padding:11px 30px 11px 12px;
+    border:1px solid #80b2c7;border-radius:10px;background:#f8fcff;
+    box-shadow:0 5px 18px #20374466;color:#1f4d61}
+  .leaflet-popup.freezing-sample-popup .leaflet-popup-content{margin:0;
+    font:12px/1.4 system-ui;overflow-wrap:break-word}
+  .leaflet-popup.freezing-sample-popup .leaflet-popup-content strong{font-size:13px}
+  .leaflet-popup.freezing-sample-popup .leaflet-popup-close-button{position:absolute;top:5px;right:7px;
+    width:24px;height:24px;color:#315b6d;font:22px/24px system-ui;text-align:center;text-decoration:none}
+  .leaflet-popup.freezing-sample-popup .leaflet-popup-tip-container{display:none}
   .freezing-road-line{stroke-linecap:round;stroke-linejoin:round}
   .report-open{box-sizing:border-box;position:absolute;top:12px;right:68px;z-index:1000;height:44px;
     border:1px solid #3f6658;border-radius:9px;padding:0 12px;background:#1e6044;color:white;
@@ -225,8 +241,9 @@ JS = r"""
       const saveVotes = () => { try { localStorage.setItem(voteStoreKey, JSON.stringify(votes)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
       const freezingLayer = L.featureGroup();
-      map.createPane('freezingRoads').style.zIndex = '430';
+      map.createPane('freezingRoads').style.zIndex = '620';
       map.getPane('freezingRoads').style.pointerEvents = 'none';
+      map.createPane('freezingPoints').style.zIndex = '640';
       let freezingData = null, freezingMapVisible = false;
       const freezingRoads = {...offlineRoads, ...detailedFreezingRoads};
       const freezingRoadNames = currentRegion === 'forest' ? [
@@ -357,13 +374,15 @@ JS = r"""
         for (const point of points) {
           const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
             iconSize:[28,28],iconAnchor:[14,14]});
-          const marker = L.marker([point.latitude, point.longitude], {icon, zIndexOffset:500});
+          const marker = L.marker([point.latitude, point.longitude], {icon, pane:'freezingPoints'});
           const timing = freezingData.status === 'recent' ? 'Recently at or below freezing'
             : freezingData.status === 'forecast' ? 'Forecast at or below freezing'
             : 'At or below freezing now';
           marker.bindPopup(`<strong>${escape(point.name)}</strong><br>${timing}: ${Math.round(point.temperature_f)}°F`
-            + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`);
-          marker.bindTooltip(`${escape(point.name)} · ${Math.round(point.temperature_f)}°F`);
+            + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`,
+            {className:'freezing-sample-popup',maxWidth:240});
+          marker.bindTooltip(`${escape(point.name)} · ${Math.round(point.temperature_f)}°F`,
+            {className:'freezing-sample-tooltip',direction:'top',offset:[0,-10]});
           freezingLayer.addLayer(marker);
         }
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
