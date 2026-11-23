@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.365 - 2026-11-22
+
+- Extend recent modeled freezing guidance from 6 to 12 hours, including the Open-Meteo hourly history request and map caution copy. This keeps shaded-road caution available through more of the day after an overnight freeze.
+- Keep the caution labeled as possible lingering ice, not a measured road-surface condition. No schema migration or reauthentication is required.
+
 ### 0.1.364 - 2026-11-22
 
 - Align the collapsed Ice warning chip with Layers, Report, and Locate. Shorten its visible label on narrow phones so all four controls fit.

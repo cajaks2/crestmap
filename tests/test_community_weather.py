@@ -6,12 +6,12 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from app import WebSettings, create_app
-from freezing_caution import freezing_caution
+from freezing_caution import RECENT_LOOKBACK_SECONDS, freezing_caution
 from generate_live_map import FREEZING_ROAD_GEOMETRY
 from road_reports import (ROAD_REPORT_ACTIONS_TOTAL, RoadReportError, confirm_report,
                           flag_report, get_active_report, list_active_reports, submit_report)
 from scrape_chp_traffic import connect_database
-from temperature import PRIORITY_POINTS, ROAD_POINTS
+from temperature import PRIORITY_POINTS, RECENT_FREEZING_HOURS, ROAD_POINTS
 
 
 NOW = dt.datetime(2026, 11, 21, 12, tzinfo=dt.timezone.utc)
@@ -25,6 +25,7 @@ def payload(**overrides):
 
 
 def test_freezing_caution_uses_fresh_road_air_temperatures():
+    assert RECENT_LOOKBACK_SECONDS == RECENT_FREEZING_HOURS * 3600
     point = {'name': "Newcomb's Ranch", 'latitude': ROAD_LAT, 'longitude': ROAD_LON,
              'road': True, 'kind': 'estimate',
              'temperature_f': 31, 'valid_at': NOW.isoformat(), 'forecast': []}
@@ -44,14 +45,16 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
                           'temperature_f': 29}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['recent_freezing'] = [
-        {'valid_at': (NOW - dt.timedelta(hours=7)).isoformat(), 'temperature_f': 20},
+        {'valid_at': (NOW - dt.timedelta(hours=11)).isoformat(), 'temperature_f': 20},
         {'valid_at': (NOW - dt.timedelta(hours=2)).isoformat(), 'temperature_f': 30},
     ]
     recent = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
     assert recent['status'] == 'recent'
     assert recent['points'][0]['temperature_f'] == 30
     assert recent['points'][0]['latitude'] == ROAD_LAT
-    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=7)).isoformat(), 'temperature_f': 20}]
+    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=11)).isoformat(), 'temperature_f': 20}]
+    assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'recent'
+    point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=13)).isoformat(), 'temperature_f': 20}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['road'] = False
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
