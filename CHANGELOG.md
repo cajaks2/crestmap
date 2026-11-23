@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.363 - 2026-11-22
+
+- Collapse a dismissed freezing banner into a compact Ice warning chip. Tap the chip to restore the banner and details immediately while freezing guidance remains active.
+- Hide the chip when conditions clear. No schema migration or reauthentication is required.
+
 ### 0.1.362 - 2026-11-22
 
 - Draw the freezing road contour above incident pins while keeping incident pins clickable. Keep the snowflake samples above the contour.

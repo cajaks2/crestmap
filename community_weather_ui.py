@@ -7,19 +7,27 @@ CSS = """
   .road-weather-alert,.freezing-banner{box-sizing:border-box;position:absolute;top:58px;left:12px;right:12px;
     width:auto;max-width:none;transform:none;height:36px;text-align:left;z-index:1000;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .freezing-banner{display:flex;align-items:center;border:1px solid #a7c5d4;border-radius:9px;
+  .freezing-banner{display:flex;align-items:center;z-index:1002;border:1px solid #a7c5d4;border-radius:9px;
     background:#f1f8fb;color:#274f63;box-shadow:0 2px 8px #18202629}
   .freezing-banner[hidden]{display:none}
+  .freezing-chip{box-sizing:border-box;position:absolute;top:58px;left:12px;z-index:1002;
+    min-height:36px;padding:0 12px;border:1px solid #91bfd2;border-radius:9px;
+    background:#eff8fc;box-shadow:0 2px 8px #18202629;color:#25576d;
+    font:700 12px system-ui;cursor:pointer}
+  .freezing-chip[hidden]{display:none}
+  .freezing-chip:hover,.freezing-chip:focus-visible{background:#dceef6}
   .freezing-caution{flex:1;min-width:0;height:34px;border:0;padding:0 12px;background:transparent;
     color:inherit;font:700 11px/34px system-ui;text-align:left;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis;cursor:pointer}
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
-  #map:has(.road-weather-alert:not([hidden])) .freezing-banner{top:100px}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-banner,
+  #map:has(.road-weather-alert:not([hidden])) .freezing-chip{top:100px}
   .road-weather-alert-details,.freezing-detail{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;
     max-height:calc(100% - 112px);overflow-y:auto}
-  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details{top:142px}
+  #map:has(.freezing-banner:not([hidden])) .road-weather-alert-details,
+  #map:has(.freezing-chip:not([hidden])) .road-weather-alert-details{top:142px}
   .freezing-detail{z-index:1003;padding:12px 15px;
     border:1px solid #a7c5d4;border-radius:11px;background:#f8fcfd;box-shadow:0 6px 20px #18202633;
     color:#274453;font:12px/1.45 system-ui}
@@ -150,6 +158,7 @@ HTML = """
         <button type="button" class="freezing-caution" id="freezing-caution"></button>
         <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
       </div>
+      <button type="button" class="freezing-chip" id="freezing-restore" aria-label="Show freezing warning" hidden>❄ Ice warning</button>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
       <div class="freezing-map-toolbar" id="freezing-map-toolbar" hidden>
         <span id="freezing-map-count">Modeled freezing road locations</span>
@@ -213,6 +222,7 @@ JS = r"""
       const freezingBanner = document.getElementById('freezing-banner');
       const caution = document.getElementById('freezing-caution');
       const dismissFreezing = document.getElementById('freezing-dismiss');
+      const restoreFreezing = document.getElementById('freezing-restore');
       const detail = document.getElementById('freezing-detail');
       const freezingMapToolbar = document.getElementById('freezing-map-toolbar');
       const freezingMapCount = document.getElementById('freezing-map-count');
@@ -358,6 +368,7 @@ JS = r"""
       let freezeDismissed = null;
       try { freezeDismissed = JSON.parse(localStorage.getItem(freezeDismissKey) || 'null'); } catch (_) {}
       L.DomEvent.disableClickPropagation(freezingBanner);
+      L.DomEvent.disableClickPropagation(restoreFreezing);
       L.DomEvent.disableClickPropagation(freezingMapToolbar);
       function clearFreezingMap() {
         freezingMapVisible = false;
@@ -445,7 +456,7 @@ JS = r"""
           const data = await response.json();
           if (data.status === 'none' || !data.count) {
             freezingData = null; clearFreezingMap();
-            freezingBanner.hidden = true; detail.hidden = true; freezeDismissed = null;
+            freezingBanner.hidden = true; restoreFreezing.hidden = true; detail.hidden = true; freezeDismissed = null;
             try { localStorage.removeItem(freezeDismissKey); } catch (_) {}
             return;
           }
@@ -467,10 +478,12 @@ JS = r"""
             + `${data.count > 5 ? ` · and ${data.count - 5} more` : ''}</p>`
             + '<small>Crestmap modeled air temperature. Road pavement and ice are not measured here. Check road conditions before travel.</small>'
             + '<button type="button" class="freezing-show-map" id="freezing-show-map">Show on map</button>';
-          freezingBanner.hidden = Boolean(freezeDismissed && freezeDismissed.status === data.status
+          const dismissed = Boolean(freezeDismissed && freezeDismissed.status === data.status
             && Number(freezeDismissed.until) > Date.now());
+          freezingBanner.hidden = dismissed;
+          restoreFreezing.hidden = !dismissed;
           if (freezingBanner.hidden) detail.hidden = true;
-        } catch (_) { freezingBanner.hidden = true; detail.hidden = true; }
+        } catch (_) { freezingBanner.hidden = true; restoreFreezing.hidden = true; detail.hidden = true; }
       }
       caution.addEventListener('click', event => { event.stopPropagation(); detail.hidden = !detail.hidden; });
       dismissFreezing.addEventListener('click', event => {
@@ -478,7 +491,16 @@ JS = r"""
         freezeDismissed = {status:caution.dataset.status, until:Date.now() + 6*60*60*1000};
         try { localStorage.setItem(freezeDismissKey, JSON.stringify(freezeDismissed)); } catch (_) {}
         freezingBanner.hidden = true; detail.hidden = true;
+        restoreFreezing.hidden = false;
         clearFreezingMap();
+      });
+      restoreFreezing.addEventListener('click', event => {
+        event.stopPropagation();
+        freezeDismissed = null;
+        try { localStorage.removeItem(freezeDismissKey); } catch (_) {}
+        restoreFreezing.hidden = true;
+        freezingBanner.hidden = false;
+        detail.hidden = false;
       });
       map.on('click', () => { detail.hidden = true; });
       async function shareReport(report, button) {

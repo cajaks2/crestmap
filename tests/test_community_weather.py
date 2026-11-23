@@ -168,6 +168,8 @@ def test_report_api_and_map_controls(tmp_path):
         assert 'value="accident"' in page.text
         assert 'report-location-section.needs-location' in page.text
         assert 'id="freezing-caution"' in page.text
+        assert 'id="freezing-restore"' in page.text
+        assert "restoreFreezing.hidden = !dismissed" in page.text
         assert 'id="freezing-map-toolbar"' in page.text
         assert 'id="freezing-show-map"' in page.text
         assert 'id="freezing-map-close"' in page.text
