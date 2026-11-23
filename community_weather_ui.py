@@ -41,6 +41,7 @@ CSS = """
   .freezing-map-point{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;
     border:2px solid white;border-radius:50%;background:#297c9f;box-shadow:0 0 0 3px #297c9f66,0 2px 8px #18202666;
     color:white;font:17px/1 system-ui}
+  .freezing-road-line{stroke-linecap:round;stroke-linejoin:round}
   .report-open{box-sizing:border-box;position:absolute;top:12px;right:68px;z-index:1000;height:44px;
     border:1px solid #3f6658;border-radius:9px;padding:0 12px;background:#1e6044;color:white;
     box-shadow:0 2px 8px #18202629;font:700 12px/42px system-ui;cursor:pointer}
@@ -223,8 +224,110 @@ JS = r"""
       try { votes = JSON.parse(localStorage.getItem(voteStoreKey) || '{}') || {}; } catch (_) { votes = {}; }
       const saveVotes = () => { try { localStorage.setItem(voteStoreKey, JSON.stringify(votes)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
-      const freezingLayer = L.layerGroup();
+      const freezingLayer = L.featureGroup();
+      map.createPane('freezingRoads').style.zIndex = '430';
+      map.getPane('freezingRoads').style.pointerEvents = 'none';
       let freezingData = null, freezingMapVisible = false;
+      const freezingRoadNames = currentRegion === 'forest' ? [
+        ["Newcomb's Ranch",'crest'], ['Angeles Crest Highway','crest'],
+        ['Angeles Forest Highway','forest'], ['Upper Big Tujunga Canyon Road','upper_big_tujunga'],
+        ['Big Tujunga Canyon Road','big_tujunga'], ['GMR / GRR junction','glendora_mountain'],
+        ['Glendora Mountain Road','glendora_mountain'], ['Glendora Ridge Road','glendora_ridge'],
+        ['Highway 39','highway_39'], ['Mount Baldy Road','mount_baldy']
+      ] : [
+        ['Pacific Coast Highway','Pacific Coast Highway'],
+        ['Topanga Canyon Boulevard','Topanga Canyon Boulevard'],
+        ['Malibu Canyon Road','Malibu Canyon / Las Virgenes'],
+        ['Kanan Dume Road','Kanan Road'], ['Kanan Road','Kanan Road'],
+        ['Yerba Buena Road','Yerba Buena Road'], ['Little Sycamore Canyon Road','Little Sycamore Canyon Road'],
+        ['Mulholland Highway','Mulholland Highway'], ['Rock Store / Old Place area','Mulholland Highway'],
+        ['Decker Road','Decker Road'], ['Encinal Canyon Road','Encinal Canyon Road'],
+        ['Latigo Canyon Road','Latigo Canyon Road'], ['Tuna Canyon Road','Tuna Canyon Road']
+      ];
+      const freezingGeometry = new Map();
+      function roadGeometry(key, lineIndex) {
+        const cacheKey = `${key}|${lineIndex}`;
+        if (freezingGeometry.has(cacheKey)) return freezingGeometry.get(cacheKey);
+        const line = offlineRoads[key][lineIndex];
+        let length = 0;
+        const segments = [];
+        for (let index = 0; index < line.length - 1; index++) {
+          const a = line[index], b = line[index + 1];
+          const distance = map.distance(a, b);
+          if (distance < 1) continue;
+          segments.push({a, b, start:length, end:length + distance});
+          length += distance;
+        }
+        const geometry = {segments, length};
+        freezingGeometry.set(cacheKey, geometry);
+        return geometry;
+      }
+      function nearestFreezingRoad(point) {
+        const key = freezingRoadNames.find(([prefix]) => point.name.startsWith(prefix))?.[1];
+        if (!key || !offlineRoads[key]) return null;
+        const scaleX = Math.cos(point.latitude * Math.PI / 180) * 111320;
+        let nearest = null;
+        offlineRoads[key].forEach((_line, lineIndex) => {
+          const geometry = roadGeometry(key, lineIndex);
+          for (const segment of geometry.segments) {
+            const ax = (segment.a[1] - point.longitude) * scaleX;
+            const ay = (segment.a[0] - point.latitude) * 111320;
+            const dx = (segment.b[1] - segment.a[1]) * scaleX;
+            const dy = (segment.b[0] - segment.a[0]) * 111320;
+            const fraction = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
+            const distanceSquared = (ax + fraction * dx) ** 2 + (ay + fraction * dy) ** 2;
+            if (!nearest || distanceSquared < nearest.distanceSquared) nearest = {
+              key, lineIndex, geometry, distanceSquared,
+              along:segment.start + fraction * (segment.end - segment.start)
+            };
+          }
+        });
+        return nearest && nearest.distanceSquared <= 2000 ** 2 ? nearest : null;
+      }
+      function roadSlice(geometry, start, end) {
+        const path = [];
+        for (const segment of geometry.segments) {
+          if (segment.end < start || segment.start > end) continue;
+          const interpolate = distance => {
+            const fraction = (distance - segment.start) / (segment.end - segment.start);
+            return [segment.a[0] + fraction * (segment.b[0] - segment.a[0]),
+              segment.a[1] + fraction * (segment.b[1] - segment.a[1])];
+          };
+          if (!path.length) path.push(interpolate(Math.max(start, segment.start)));
+          path.push(interpolate(Math.min(end, segment.end)));
+        }
+        return path;
+      }
+      function renderFreezingRoads(points) {
+        const spansByRoad = new Map();
+        for (const point of points) {
+          const nearest = nearestFreezingRoad(point);
+          if (!nearest) continue;
+          const key = `${nearest.key}|${nearest.lineIndex}`;
+          if (!spansByRoad.has(key)) spansByRoad.set(key, {geometry:nearest.geometry, spans:[]});
+          spansByRoad.get(key).spans.push([
+            Math.max(0, nearest.along - 2400),
+            Math.min(nearest.geometry.length, nearest.along + 2400)
+          ]);
+        }
+        for (const {geometry, spans} of spansByRoad.values()) {
+          spans.sort((a, b) => a[0] - b[0]);
+          const merged = [];
+          for (const span of spans) {
+            const last = merged[merged.length - 1];
+            if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+            else merged.push([...span]);
+          }
+          for (const [start, end] of merged) {
+            const path = roadSlice(geometry, start, end);
+            if (path.length < 2) continue;
+            L.polyline(path, {pane:'freezingRoads',interactive:false,color:'#edfaff',weight:13,
+              opacity:.95,className:'freezing-road-line'}).addTo(freezingLayer);
+            L.polyline(path, {pane:'freezingRoads',interactive:false,color:'#2e80b6',weight:7,
+              opacity:.9,className:'freezing-road-line'}).addTo(freezingLayer);
+          }
+        }
+      }
       const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const time = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -248,6 +351,7 @@ JS = r"""
         if (!freezingMapVisible || !freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        renderFreezingRoads(points);
         for (const point of points) {
           const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
             iconSize:[28,28],iconAnchor:[14,14]});
@@ -261,7 +365,7 @@ JS = r"""
           freezingLayer.addLayer(marker);
         }
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
-        freezingMapCount.textContent = `${points.length} modeled freezing road location${points.length === 1 ? '' : 's'}`;
+        freezingMapCount.textContent = `Blue road contour · ${points.length} cold-air sample${points.length === 1 ? '' : 's'}`;
         freezingMapToolbar.hidden = false;
       }
       function showFreezingMap() {
@@ -272,9 +376,7 @@ JS = r"""
         freezingMapVisible = true;
         renderFreezingMap();
         detail.hidden = true;
-        if (points.length === 1) map.setView([points[0].latitude, points[0].longitude],
-          Math.max(map.getZoom(), 13));
-        else map.fitBounds(points.map(point => [point.latitude, point.longitude]), {
+        map.fitBounds(freezingLayer.getBounds(), {
           paddingTopLeft:[20, 165], paddingBottomRight:[20, 90], maxZoom:13
         });
       }

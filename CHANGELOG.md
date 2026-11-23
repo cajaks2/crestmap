@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.360 - 2026-11-22
+
+- Add a blue road-following contour around modeled freezing samples in the Show on map view. Nearby cold stretches join while gaps remain visible.
+- Keep the contour scoped to roughly 1.5 miles on each side of a cold sample and clear it together with the snowflake pins. No schema migration or reauthentication is required.
+
 ### 0.1.359 - 2026-11-22
 
 - Add Show on map to freezing caution details. Fit all selected road-temperature samples in view, mark them with snowflake highlights, and clear them with an X.
