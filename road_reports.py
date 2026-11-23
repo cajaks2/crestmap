@@ -180,6 +180,27 @@ def list_active_reports(conn, region, now=None):
     return [_public(row) for row in rows]
 
 
+def get_active_report(conn, region, report_id, now=None):
+    """Return one public report for a share link while it remains active."""
+    if region not in ROAD_POINTS or not str(report_id).isdigit():
+        return None
+    report_id = int(report_id)
+    if not 0 < report_id <= 9223372036854775807:
+        return None
+    ph = placeholder(conn)
+    row = conn.execute(f"""
+        SELECT r.id, r.region, r.category, r.location_note, r.note, r.latitude, r.longitude,
+               r.observed_at, r.created_at, r.expires_at, r.duration_hours,
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = 1)
+                   AS confirmation_count,
+               (SELECT COUNT(*) FROM road_report_confirmations c WHERE c.report_id = r.id AND c.vote = -1)
+                   AS downvote_count
+        FROM road_reports r
+        WHERE r.id = {ph} AND r.region = {ph} AND r.status = 'active' AND r.expires_at > {ph}
+    """, (report_id, region, _iso(_now(now)))).fetchone()
+    return _public(row) if row else None
+
+
 def submit_report(conn, payload, headers, client_host="", now=None):
     if not isinstance(payload, dict):
         raise RoadReportError("JSON body must be an object.", "invalid_json")

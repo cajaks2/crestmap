@@ -34,6 +34,7 @@ from road_reports import (
     confirm_report,
     delete_report_admin,
     flag_report,
+    get_active_report,
     hide_report,
     list_active_reports,
     moderation_rows as road_report_moderation_rows,
@@ -1493,6 +1494,9 @@ def dispatch_request(request, send_body=True):
                 region=region,
                 conn=conn,
             )
+            linked_report = get_active_report(
+                conn, region, (_query(request).get("report") or [""])[0]
+            ) if path in map_paths else None
             incidents = include_linked_incident(incidents, linked_incident)
             attach_public_activity_counts(conn, incidents)
         if path in summary_paths:
@@ -1553,6 +1557,7 @@ def dispatch_request(request, send_body=True):
                 aircraft_tracking_enabled=settings.aircraft_tracking_enabled,
                 app_version=settings.service_version,
                 linked_incident=linked_incident,
+                linked_report=linked_report,
             ).encode("utf-8")
     except Exception as exc:
         web.log_exception(

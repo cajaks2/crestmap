@@ -26,6 +26,7 @@ from road_reports import (
     REPORT_ACTIONS,
     ROAD_REPORT_ACTIONS_TOTAL,
     active_report_counts,
+    get_active_report,
 )
 from generate_live_map import (
     age_wildweb_incident,
@@ -1432,6 +1433,9 @@ class LiveMapHandler(BaseHTTPRequestHandler):
                     region=region,
                     conn=conn,
                 )
+                linked_report = get_active_report(
+                    conn, region, (parse_qs(urlsplit(self.path).query).get("report") or [""])[0]
+                ) if path in map_paths else None
                 incidents = include_linked_incident(incidents, linked_incident)
                 attach_public_activity_counts(conn, incidents)
             if path in summary_paths:
@@ -1482,6 +1486,7 @@ class LiveMapHandler(BaseHTTPRequestHandler):
                     region_statuses=region_statuses,
                     last_scrape=last_scrape,
                     linked_incident=linked_incident,
+                    linked_report=linked_report,
                 ).encode("utf-8")
         except Exception as exc:
             log_exception(

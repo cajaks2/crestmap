@@ -62,6 +62,8 @@ CSS = """
   .report-mine{margin-top:8px;border-top:1px solid #e3eae1;padding-top:10px}.report-mine summary{cursor:pointer;font-weight:750;color:#315c41}
   .report-mine-item{padding:9px 0;border-bottom:1px solid #e3eae1}.report-mine-item button{border:1px solid #bca59c;
     border-radius:7px;padding:6px 9px;background:#fff8f5;color:#953c2a;font-weight:700;cursor:pointer}
+  .report-mine-actions{display:flex;gap:7px;margin-top:6px}.report-mine-actions .community-share{
+    border-color:#9ab49e;background:#eaf3e9;color:#23513a}
   .report-panel label{display:block;margin:9px 0 4px;font-weight:700}
   .report-panel input,.report-panel select,.report-panel textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;
     border:1px solid #b9c9bb;border-radius:8px;padding:8px;background:white;color:#26392d}
@@ -105,6 +107,7 @@ CSS = """
     padding:6px;font-size:11px;white-space:nowrap}.community-popup-actions button.is-voted{background:#dcefe0;border-color:#43815c}
   .community-popup-actions button[data-vote="down"].is-voted{background:#f9e6e1;border-color:#b76a56;color:#8b3428}
   .community-popup-feedback{display:block;min-height:16px;margin-top:5px;color:#4b6954;font-size:11px}
+  .community-popup .community-share{display:block;width:100%;min-height:40px;margin-top:9px}
   @media(max-width:700px){.report-panel{bottom:130px;right:8px;
     max-height:calc(100% - 142px)}.report-picker{bottom:86px;right:8px}.freezing-caution{font-size:11px}}
 """
@@ -202,6 +205,9 @@ JS = r"""
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const time = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
       const regionQuery = '?region=' + encodeURIComponent(currentRegion);
+      const linkedReportText = new URLSearchParams(window.location.search).get('report');
+      const linkedReportId = /^\d+$/.test(linkedReportText || '') ? Number(linkedReportText) : null;
+      let linkedReportResolved = false;
       const freezeDismissKey = 'crestmap-freezing-dismissed-v1-' + currentRegion;
       let freezeDismissed = null;
       try { freezeDismissed = JSON.parse(localStorage.getItem(freezeDismissKey) || 'null'); } catch (_) {}
@@ -228,7 +234,11 @@ JS = r"""
           title.textContent = `${labels[report.category] || 'Road condition'} · expires ${time(report.expires_at)}`;
           const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Remove from map';
           button.addEventListener('click', () => removeMine(report, button));
-          row.append(title, button); list.appendChild(row);
+          const share = document.createElement('button'); share.type = 'button';
+          share.className = 'community-share'; share.textContent = 'Share report';
+          share.addEventListener('click', () => shareReport(report, share));
+          const actions = document.createElement('div'); actions.className = 'report-mine-actions';
+          actions.append(share, button); row.append(title, actions); list.appendChild(row);
         }
       }
       async function updateFreezing() {
@@ -268,18 +278,42 @@ JS = r"""
         freezingBanner.hidden = true; detail.hidden = true;
       });
       map.on('click', () => { detail.hidden = true; });
+      async function shareReport(report, button) {
+        const url = new URL(window.location.pathname, window.location.origin);
+        url.searchParams.set('region', report.region);
+        url.searchParams.set('report', String(report.id));
+        const link = url.toString();
+        const title = labels[report.category] || 'Road condition';
+        const text = `${title}${report.location_note ? ' · ' + report.location_note : ''} · Community report, unverified`;
+        if (typeof navigator.share === 'function') {
+          try {
+            await navigator.share({title, text, url:link});
+            window.crestmapTrack?.('share', {method:'native', content_type:'community_report'});
+            return;
+          } catch (error) { if (error?.name === 'AbortError') return; }
+        }
+        try {
+          await navigator.clipboard.writeText(link);
+          window.crestmapTrack?.('share', {method:'copy_link', content_type:'community_report'});
+          button.textContent = 'Link copied';
+          window.setTimeout(() => { button.textContent = 'Share report'; }, 1800);
+        } catch (_) { window.prompt('Share community report link', link); }
+      }
       async function updateReports() {
         try {
           const response = await fetch(reportsEndpoint + regionQuery, {cache:'no-store'});
           if (!response.ok) throw Error('unavailable');
           const data = await response.json();
+          const openReportId = layer.getLayers().find(marker => marker.isPopupOpen())?.communityReportId;
           layer.clearLayers();
           renderMine(data.reports || []);
+          let linkedMarker = null, reopenMarker = null;
           for (const report of data.reports || []) {
             const icon = L.divIcon({className:'',html:categoryIcon(report.category),
               iconSize:[30,30],iconAnchor:[15,15]});
             const marker = L.marker([report.latitude,report.longitude], {icon, zIndexOffset:350,
               title:`${labels[report.category] || 'Road condition'} community report`});
+            marker.communityReportId = report.id;
             const popup = document.createElement('div'); popup.className = 'community-popup';
             popup.innerHTML = `<strong>${escape(labels[report.category] || 'Road condition')}</strong>`
               + `<small>Community · unverified · Seen ${escape(time(report.observed_at))}</small>`
@@ -326,9 +360,25 @@ JS = r"""
               }
               actions.append(up, down); popup.append(actions, feedback);
             }
+            const share = document.createElement('button'); share.type = 'button';
+            share.className = 'community-share'; share.textContent = 'Share report';
+            share.addEventListener('click', () => shareReport(report, share));
+            popup.appendChild(share);
             marker.bindPopup(popup, {className:'community-map-popup', maxWidth:280});
             layer.addLayer(marker);
+            if (report.id === linkedReportId) linkedMarker = marker;
+            if (report.id === openReportId) reopenMarker = marker;
           }
+          if (linkedReportId && !linkedReportResolved) {
+            linkedReportResolved = true;
+            if (linkedMarker) {
+              map.setView(linkedMarker.getLatLng(), Math.max(map.getZoom(), 14), {animate:false});
+              linkedMarker.openPopup();
+            } else {
+              L.popup().setLatLng(map.getCenter())
+                .setContent('This community report is no longer available.').openOn(map);
+            }
+          } else if (reopenMarker) reopenMarker.openPopup();
         } catch (_) { /* Keep the last successfully loaded set until the next poll. */ }
       }
       function clearLocationPrompt() {

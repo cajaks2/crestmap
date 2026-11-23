@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from app import WebSettings, create_app
 from freezing_caution import freezing_caution
 from road_reports import (ROAD_REPORT_ACTIONS_TOTAL, RoadReportError, confirm_report,
-                          flag_report, list_active_reports, submit_report)
+                          flag_report, get_active_report, list_active_reports, submit_report)
 from scrape_chp_traffic import connect_database
 from temperature import PRIORITY_POINTS
 
@@ -154,6 +154,36 @@ def test_report_api_and_map_controls(tmp_path):
         assert client.delete(f'/api/v1/road-reports/{report_id}',
                              headers={'X-Report-Delete-Token': delete_token}).status_code == 200
         assert client.get('/api/v1/road-reports?region=forest').json()['reports'] == []
+
+
+def test_shared_community_report_link_and_preview(tmp_path):
+    settings = WebSettings(database=tmp_path / 'shared-report.sqlite', public_url='https://crestmap.us/')
+    with TestClient(create_app(settings)) as client:
+        created = client.post('/api/v1/road-reports', json=payload(duration_hours=72)).json()
+        report_id = created['id']
+        page = client.get('/', params={'region': 'forest', 'report': report_id})
+        head = page.text.split('</head>', 1)[0]
+        assert '<meta property="og:title" content="Black ice · Near Newcomb&#x27;s Ranch | Crestmap">' in head
+        assert f'property="og:url" content="https://crestmap.us/?region=forest&amp;report={report_id}"' in head
+        assert 'Shady curve is slick.' not in head
+        assert 'Share report' in page.text
+        assert 'linkedMarker.openPopup()' in page.text
+
+        other_region = client.get('/', params={'region': 'malibu', 'report': report_id})
+        assert 'Black ice · Near Newcomb' not in other_region.text.split('</head>', 1)[0]
+        client.delete(f'/api/v1/road-reports/{report_id}',
+                      headers={'X-Report-Delete-Token': created['delete_token']})
+        removed = client.get('/', params={'region': 'forest', 'report': report_id})
+        assert 'Black ice · Near Newcomb' not in removed.text.split('</head>', 1)[0]
+
+
+def test_shared_report_lookup_expires_and_rejects_invalid_ids(tmp_path):
+    with connect_database(tmp_path / 'shared-expiry.sqlite') as conn:
+        report = submit_report(conn, payload(), {}, '192.0.2.51', NOW)
+        assert get_active_report(conn, 'forest', str(report['id']), NOW)
+        assert get_active_report(conn, 'forest', report['id'], NOW + dt.timedelta(hours=2)) is None
+        assert get_active_report(conn, 'malibu', report['id'], NOW) is None
+        assert get_active_report(conn, 'forest', '9' * 100, NOW) is None
 
 
 def test_report_votes_and_metrics(tmp_path):

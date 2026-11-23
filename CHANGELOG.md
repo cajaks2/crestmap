@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.358 - 2026-11-22
+
+- Add Share report to community report map popups and My reports. On supported phones it opens the native share sheet; otherwise it copies a direct link.
+- Open active shared reports at their map pins with a report-specific link preview. Explain when a linked report has expired or been removed. No schema migration or reauthentication is required.
+
 ### 0.1.357 - 2026-11-21
 
 - Let community road reports remain visible for 48 or 72 hours, in addition to the existing shorter choices.

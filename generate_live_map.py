@@ -14,6 +14,7 @@ from ecs_logging import log_event, run_main
 from temperature_ui import TEMPERATURE_CSS, temperature_script
 from map_workspace_ui import MAP_WORKSPACE_CSS, MAP_WORKSPACE_HTML, MAP_SHEET_HTML, MAP_WORKSPACE_JS
 from road_weather_ui import ROAD_WEATHER_CSS, road_weather_script
+from road_reports import CATEGORIES as ROAD_REPORT_CATEGORIES
 from community_weather_ui import CSS as COMMUNITY_WEATHER_CSS, HTML as COMMUNITY_WEATHER_HTML, script as community_weather_script
 from geo_bounds import REGION_BOUNDS, clear_coordinates_outside_region_bounds
 from speed_camera_ui import speed_camera_script
@@ -553,6 +554,13 @@ def metadata_urls(base_path, public_url, favicon_params=None):
         "favicon": favicon_url,
         "og_image": f"{public_asset_base}/og-image.png",
     }
+
+
+def community_report_embed_metadata(report):
+    category = ROAD_REPORT_CATEGORIES.get(report.get("category"), "Road condition")
+    location = " ".join(str(report.get("location_note") or "").split())
+    title = f"{category} · {location}" if location else category
+    return f"{title} | Crestmap", "Unverified community road report. Open the map to see its location and current status."
 
 
 def history_controls(hours, region="forest", extra_params=None, presets=None):
@@ -1640,6 +1648,7 @@ def build_html(
     aircraft_tracking_enabled=False,
     app_version="dev",
     linked_incident=None,
+    linked_report=None,
 ):
     region = normalize_region(region)
     map_label = region_label(region)
@@ -1682,6 +1691,9 @@ def build_html(
         page_url = href_with_query(
             page_url, region=region, incident=linked_incident["event_key"]
         )
+    elif linked_report:
+        title, description = community_report_embed_metadata(linked_report)
+        page_url = href_with_query(page_url, region=region, report=linked_report["id"])
     base = normalize_base_path(base_path)
     asset_base = "" if base == "/" else base
     if public_url:
