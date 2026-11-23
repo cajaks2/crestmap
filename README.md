@@ -524,3 +524,9 @@ possible freezing conditions at the sampled elevation. Relevant active National
 Weather Service alerts appear as a compact map banner. These markers are forecast
 guidance rather than measured pavement conditions; incident and closure sources
 remain authoritative for posted closures and chain controls.
+
+The freezing caution names road samples with current, recently freezing, or
+forecast freezing modeled air temperatures. Open its details and tap **Show on map**
+to fit and highlight every selected road sample. The X clears those temporary
+highlights without dismissing the caution. These pins locate air-temperature
+samples; they do not indicate observed ice or pavement temperatures.

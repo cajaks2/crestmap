@@ -31,10 +31,11 @@ def freezing_caution(temperature_payload, now=None):
         if valid_at is None or not -15 * 60 <= (now - valid_at).total_seconds() <= CURRENT_MAX_AGE_SECONDS:
             continue
         value = point.get("temperature_f")
+        location = {"latitude": point.get("latitude"), "longitude": point.get("longitude")}
         if (isinstance(value, (int, float))
                 and math.isfinite(value) and value <= FREEZING_F):
             current.append({"name": point["name"], "temperature_f": value,
-                            "valid_at": valid_at.isoformat(), "kind": "modeled"})
+                            "valid_at": valid_at.isoformat(), "kind": "modeled", **location})
         recent_hours = []
         for hour in point.get("recent_freezing", []):
             recent_at = _time(hour.get("valid_at"))
@@ -46,7 +47,7 @@ def freezing_caution(temperature_payload, now=None):
         if recent_hours:
             most_recent = max(recent_hours, key=lambda item: item[0])
             recent.append({"name": point["name"], "temperature_f": most_recent[1],
-                           "valid_at": most_recent[0].isoformat(), "kind": "recent"})
+                           "valid_at": most_recent[0].isoformat(), "kind": "recent", **location})
         for hour in point.get("forecast", []):
             valid_at = _time(hour.get("valid_at"))
             value = hour.get("temperature_f")
@@ -54,7 +55,7 @@ def freezing_caution(temperature_payload, now=None):
                     and math.isfinite(value) and value <= FREEZING_F
                     and 0 < (valid_at - now).total_seconds() <= FORECAST_LOOKAHEAD_SECONDS):
                 forecast.append({"name": point["name"], "temperature_f": value,
-                                 "valid_at": valid_at.isoformat(), "kind": "forecast"})
+                                 "valid_at": valid_at.isoformat(), "kind": "forecast", **location})
                 break
     if current:
         selected = sorted(current, key=lambda point: point["temperature_f"])
@@ -69,5 +70,5 @@ def freezing_caution(temperature_payload, now=None):
         selected = []
         status = "none"
     return {"region": temperature_payload.get("region"), "status": status,
-            "count": len(selected), "points": selected[:5],
+            "count": len(selected), "points": selected,
             "checked_at": now.isoformat(timespec="seconds")}

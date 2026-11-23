@@ -11,6 +11,12 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.359 - 2026-11-22
+
+- Add Show on map to freezing caution details. Fit all selected road-temperature samples in view, mark them with snowflake highlights, and clear them with an X.
+- Include coordinates and every selected location in the freezing-caution response. The details card stays compact and clarifies that these are modeled air temperatures, not measured pavement or ice.
+- No schema migration or reauthentication is required.
+
 ### 0.1.358 - 2026-11-22
 
 - Add Share report to community report map popups and My reports. On supported phones it opens the native share sheet; otherwise it copies a direct link.

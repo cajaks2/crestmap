@@ -25,6 +25,22 @@ CSS = """
     color:#274453;font:12px/1.45 system-ui}
   #map:has(.road-weather-alert:not([hidden])) .freezing-detail{top:142px}
   .freezing-detail strong{display:block;font-size:14px}.freezing-detail p{margin:6px 0}
+  .freezing-show-map{width:100%;min-height:44px;margin-top:10px;border:1px solid #2d718d;
+    border-radius:9px;background:#2e7896;color:white;font:700 13px system-ui;cursor:pointer}
+  .freezing-show-map:hover,.freezing-show-map:focus-visible{background:#215f79}
+  .freezing-map-toolbar{box-sizing:border-box;position:absolute;top:100px;left:12px;right:12px;z-index:1002;
+    display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 5px 4px 12px;
+    border:1px solid #91bfd2;border-radius:10px;background:#eff8fc;box-shadow:0 3px 12px #18202633;
+    color:#25576d;font:700 12px system-ui}
+  .freezing-map-toolbar[hidden]{display:none}
+  .freezing-map-toolbar span{flex:1;min-width:0}
+  .freezing-map-toolbar button{flex:none;width:36px;height:36px;border:0;border-radius:7px;
+    background:transparent;color:#315b6d;font:24px/36px system-ui;cursor:pointer}
+  .freezing-map-toolbar button:hover,.freezing-map-toolbar button:focus-visible{background:#dceef6}
+  #map:has(.road-weather-alert:not([hidden])) .freezing-map-toolbar{top:142px}
+  .freezing-map-point{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;
+    border:2px solid white;border-radius:50%;background:#297c9f;box-shadow:0 0 0 3px #297c9f66,0 2px 8px #18202666;
+    color:white;font:17px/1 system-ui}
   .report-open{box-sizing:border-box;position:absolute;top:12px;right:68px;z-index:1000;height:44px;
     border:1px solid #3f6658;border-radius:9px;padding:0 12px;background:#1e6044;color:white;
     box-shadow:0 2px 8px #18202629;font:700 12px/42px system-ui;cursor:pointer}
@@ -118,6 +134,10 @@ HTML = """
         <button type="button" class="freezing-dismiss" id="freezing-dismiss" aria-label="Dismiss freezing caution">×</button>
       </div>
       <div class="freezing-detail" id="freezing-detail" hidden></div>
+      <div class="freezing-map-toolbar" id="freezing-map-toolbar" hidden>
+        <span id="freezing-map-count">Modeled freezing road locations</span>
+        <button type="button" id="freezing-map-close" aria-label="Clear freezing locations">×</button>
+      </div>
       <button type="button" class="report-open" id="report-open" aria-label="Report a road condition">＋ Report</button>
       <div class="report-picker" id="report-picker" hidden>
         <strong>Place your report pin</strong><span id="report-picker-status">Tap the road where you saw it. Tap again or drag the pin to adjust.</span>
@@ -177,6 +197,8 @@ JS = r"""
       const caution = document.getElementById('freezing-caution');
       const dismissFreezing = document.getElementById('freezing-dismiss');
       const detail = document.getElementById('freezing-detail');
+      const freezingMapToolbar = document.getElementById('freezing-map-toolbar');
+      const freezingMapCount = document.getElementById('freezing-map-count');
       const panel = document.getElementById('report-panel');
       const picker = document.getElementById('report-picker');
       const status = document.getElementById('report-status');
@@ -201,6 +223,8 @@ JS = r"""
       try { votes = JSON.parse(localStorage.getItem(voteStoreKey) || '{}') || {}; } catch (_) { votes = {}; }
       const saveVotes = () => { try { localStorage.setItem(voteStoreKey, JSON.stringify(votes)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
+      const freezingLayer = L.layerGroup();
+      let freezingData = null, freezingMapVisible = false;
       const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
         ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const time = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -212,6 +236,56 @@ JS = r"""
       let freezeDismissed = null;
       try { freezeDismissed = JSON.parse(localStorage.getItem(freezeDismissKey) || 'null'); } catch (_) {}
       L.DomEvent.disableClickPropagation(freezingBanner);
+      L.DomEvent.disableClickPropagation(freezingMapToolbar);
+      function clearFreezingMap() {
+        freezingMapVisible = false;
+        freezingLayer.clearLayers();
+        map.removeLayer(freezingLayer);
+        freezingMapToolbar.hidden = true;
+      }
+      function renderFreezingMap() {
+        freezingLayer.clearLayers();
+        if (!freezingMapVisible || !freezingData) return;
+        const points = freezingData.points.filter(point =>
+          Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        for (const point of points) {
+          const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
+            iconSize:[28,28],iconAnchor:[14,14]});
+          const marker = L.marker([point.latitude, point.longitude], {icon, zIndexOffset:500});
+          const timing = freezingData.status === 'recent' ? 'Recently at or below freezing'
+            : freezingData.status === 'forecast' ? 'Forecast at or below freezing'
+            : 'At or below freezing now';
+          marker.bindPopup(`<strong>${escape(point.name)}</strong><br>${timing}: ${Math.round(point.temperature_f)}°F`
+            + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`);
+          marker.bindTooltip(`${escape(point.name)} · ${Math.round(point.temperature_f)}°F`);
+          freezingLayer.addLayer(marker);
+        }
+        if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);
+        freezingMapCount.textContent = `${points.length} modeled freezing road location${points.length === 1 ? '' : 's'}`;
+        freezingMapToolbar.hidden = false;
+      }
+      function showFreezingMap() {
+        if (!freezingData) return;
+        const points = freezingData.points.filter(point =>
+          Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        if (!points.length) return;
+        freezingMapVisible = true;
+        renderFreezingMap();
+        detail.hidden = true;
+        if (points.length === 1) map.setView([points[0].latitude, points[0].longitude],
+          Math.max(map.getZoom(), 13));
+        else map.fitBounds(points.map(point => [point.latitude, point.longitude]), {
+          paddingTopLeft:[20, 165], paddingBottomRight:[20, 90], maxZoom:13
+        });
+      }
+      detail.addEventListener('click', event => {
+        if (event.target.closest('#freezing-show-map')) {
+          event.stopPropagation(); showFreezingMap();
+        }
+      });
+      document.getElementById('freezing-map-close').addEventListener('click', event => {
+        event.stopPropagation(); clearFreezingMap();
+      });
       async function removeMine(report, button) {
         if (!owned[report.id]) return;
         if (!window.confirm('Remove this report from the public map?')) return;
@@ -247,6 +321,7 @@ JS = r"""
           if (!response.ok) throw Error('unavailable');
           const data = await response.json();
           if (data.status === 'none' || !data.count) {
+            freezingData = null; clearFreezingMap();
             freezingBanner.hidden = true; detail.hidden = true; freezeDismissed = null;
             try { localStorage.removeItem(freezeDismissKey); } catch (_) {}
             return;
@@ -261,10 +336,14 @@ JS = r"""
           const summary = data.status === 'recent'
             ? `${data.count} road location${data.count === 1 ? '' : 's'} had modeled air temperatures at or below 32°F within the past 6 hours. Ice may linger after the air warms, especially in shade or near water seepage.`
             : `${data.count} road location${data.count === 1 ? '' : 's'} at or below 32°F. Cold air can create icy spots, especially where water seeps across the road.`;
+          freezingData = data;
+          if (freezingMapVisible) renderFreezingMap();
           detail.innerHTML = `<strong>${heading}</strong>`
             + `<p>${summary}</p>`
-            + `<p>${data.points.map(p => `${escape(p.name)} ${Math.round(p.temperature_f)}°F${data.status === 'recent' ? ` at ${escape(time(p.valid_at))}` : ''}`).join(' · ')}</p>`
-            + '<small>Crestmap modeled air temperature. Road pavement and ice are not measured here. Check road conditions before travel.</small>';
+            + `<p>${data.points.slice(0, 5).map(p => `${escape(p.name)} ${Math.round(p.temperature_f)}°F${data.status === 'recent' ? ` at ${escape(time(p.valid_at))}` : ''}`).join(' · ')}`
+            + `${data.count > 5 ? ` · and ${data.count - 5} more` : ''}</p>`
+            + '<small>Crestmap modeled air temperature. Road pavement and ice are not measured here. Check road conditions before travel.</small>'
+            + '<button type="button" class="freezing-show-map" id="freezing-show-map">Show on map</button>';
           freezingBanner.hidden = Boolean(freezeDismissed && freezeDismissed.status === data.status
             && Number(freezeDismissed.until) > Date.now());
           if (freezingBanner.hidden) detail.hidden = true;
@@ -276,6 +355,7 @@ JS = r"""
         freezeDismissed = {status:caution.dataset.status, until:Date.now() + 6*60*60*1000};
         try { localStorage.setItem(freezeDismissKey, JSON.stringify(freezeDismissed)); } catch (_) {}
         freezingBanner.hidden = true; detail.hidden = true;
+        clearFreezingMap();
       });
       map.on('click', () => { detail.hidden = true; });
       async function shareReport(report, button) {

@@ -23,9 +23,17 @@ def payload(**overrides):
 
 
 def test_freezing_caution_uses_fresh_road_air_temperatures():
-    point = {'name': "Newcomb's Ranch", 'road': True, 'kind': 'estimate',
+    point = {'name': "Newcomb's Ranch", 'latitude': ROAD_LAT, 'longitude': ROAD_LON,
+             'road': True, 'kind': 'estimate',
              'temperature_f': 31, 'valid_at': NOW.isoformat(), 'forecast': []}
-    assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'current'
+    current = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
+    assert current['status'] == 'current'
+    assert (current['points'][0]['latitude'], current['points'][0]['longitude']) == (ROAD_LAT, ROAD_LON)
+    six = freezing_caution({'region': 'forest', 'points': [
+        {**point, 'name': f'Road sample {index}', 'latitude': ROAD_LAT + index * .001}
+        for index in range(6)
+    ]}, NOW)
+    assert six['count'] == len(six['points']) == 6
     point['valid_at'] = (NOW - dt.timedelta(hours=2)).isoformat()
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
     point['valid_at'] = NOW.isoformat()
@@ -40,6 +48,7 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     recent = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
     assert recent['status'] == 'recent'
     assert recent['points'][0]['temperature_f'] == 30
+    assert recent['points'][0]['latitude'] == ROAD_LAT
     point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=7)).isoformat(), 'temperature_f': 20}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['road'] = False
@@ -136,6 +145,9 @@ def test_report_api_and_map_controls(tmp_path):
         assert 'value="accident"' in page.text
         assert 'report-location-section.needs-location' in page.text
         assert 'id="freezing-caution"' in page.text
+        assert 'id="freezing-map-toolbar"' in page.text
+        assert 'id="freezing-show-map"' in page.text
+        assert 'id="freezing-map-close"' in page.text
         response = client.post('/api/v1/road-reports', json=payload())
         assert response.status_code == 201, response.text
         report_id = response.json()['id']
