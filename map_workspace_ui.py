@@ -17,6 +17,10 @@ MAP_WORKSPACE_CSS = """
       touch-action: manipulation;
       background: #fff; border: 0; border-bottom: 1px solid #d8ddd2; color: #263f2e; font: inherit; }
     .map-overlap-choice span { display: block; font-size: 12px; }
+    .map-overlap-back { display: inline-flex; align-items: center; min-height: 36px; margin: 8px 14px 0;
+      padding: 6px 10px; border: 1px solid #cbd6cc; border-radius: 7px; background: #f8faf6;
+      color: #1f6840; font: 800 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif; cursor: pointer; }
+    .map-overlap-back:hover, .map-overlap-back:focus-visible { border-color: #94b69a; background: #edf5ed; }
     #incident-search-shell { flex: 0 0 auto; padding: 10px 12px 8px; border-bottom: 1px solid #dfe5dc; background: #f7f9f5; }
     #incident-search-shell label { display: block; margin: 0 0 5px; color: #405047; font-size: 11px; font-weight: 800; letter-spacing: .02em; }
     .incident-search-field { position: relative; }
@@ -146,6 +150,7 @@ MAP_WORKSPACE_CSS = """
       #details .detail-log { margin-top: 4px; }
       #details .detail-log li { padding: 7px 0; }
       #details .detail-grid dd { min-width: 0; overflow-wrap: anywhere; }
+      .map-overlap-back { display: none; }
     }
     @media (max-width: 1000px) and (max-height: 500px) and (min-width: 560px) {
       #sidebar header { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; align-items: center; }
@@ -223,6 +228,7 @@ MAP_WORKSPACE_JS = r"""
       let selectionKey = null;
       let returnFocus = null;
       let detailOrigin = "map";
+      let overlapContext = null;
       let incomingLink = new URLSearchParams(location.search).get("incident") || new URLSearchParams(location.search).get("camera");
       shell.dataset.mapSheet = "closed";
       shell.dataset.mapList = "closed";
@@ -286,10 +292,19 @@ MAP_WORKSPACE_JS = r"""
             <div class="sheet-facts">${escapeHtml(formatIncidentWhen(item))} · ${escapeHtml(item.area || "Unknown area")} · #${escapeHtml(item.incident_no || "—")}</div>
             <div class="sheet-update">${latest ? `${escapeHtml(latest.time)} · ${escapeHtml(latest.text)}` : "No additional updates captured."}</div>`;
         }
-        if (!mobileViewport.matches) return;
-        if (options.fromList) detailOrigin = "list";
+        if (options.fromOverlap) detailOrigin = "overlap";
+        else if (options.fromList) detailOrigin = "list";
         else if (options.userInitiated || options.openSheet) detailOrigin = "map";
-        back.hidden = detailOrigin !== "list";
+        back.hidden = detailOrigin === "map";
+        back.textContent = detailOrigin === "overlap" ? "← Overlapping reports" : "← Incidents";
+        if (detailOrigin === "overlap" && !detailsPanel.querySelector('.map-overlap-back')) {
+          const desktopBack = document.createElement('button');
+          desktopBack.type = 'button'; desktopBack.className = 'map-overlap-back';
+          desktopBack.textContent = '← Overlapping reports';
+          desktopBack.addEventListener('click', backToResults);
+          detailsPanel.prepend(desktopBack);
+        }
+        if (!mobileViewport.matches) return;
         const linked = incomingLink && incomingLink === (camera ? item.id : item.event_key);
         const requested = options.userInitiated || options.revealDetails || options.openSheet || linked;
         if (linked) incomingLink = null;
@@ -321,6 +336,14 @@ MAP_WORKSPACE_JS = r"""
       // panning keeps the pane while an intentional background tap dismisses it.
       map.on("click", dismissPaneFromMap);
       function backToResults() {
+        if (detailOrigin === "overlap" && overlapContext) {
+          const chosenKey = selectionKey;
+          window.dispatchEvent(new CustomEvent("crestmap:detailclose", {detail: {selectionKey}}));
+          showNearby(overlapContext.anchor, overlapContext.items);
+          detailsPanel.querySelector(`.map-overlap-choice[data-event-key="${CSS.escape(chosenKey)}"]`)
+            ?.focus({preventScroll: true});
+          return;
+        }
         const selected = selectionKey && document.querySelector(`.incident[data-event-key="${CSS.escape(selectionKey)}"]`);
         setSheet("closed");
         setTimeout(() => {
@@ -328,9 +351,12 @@ MAP_WORKSPACE_JS = r"""
           requestAnimationFrame(() => selected?.focus({preventScroll: true}));
         }, 220);
       }
-      function showNearby(incident) {
-        const nearby = overlappingVisibleIncidents(incident);
+      function showNearby(incident, savedChoices = null) {
+        const nearby = savedChoices || overlappingVisibleIncidents(incident);
         if (nearby.length < 2) return false;
+        overlapContext = {anchor: incident, items: nearby};
+        detailOrigin = "map";
+        back.hidden = true;
         clearCameraSelection();
         returnFocus = document.activeElement;
         selectionKey = null;
@@ -344,6 +370,7 @@ MAP_WORKSPACE_JS = r"""
         nearby.forEach(item => {
           const button = document.createElement('button');
           button.type = 'button'; button.className = 'map-overlap-choice';
+          button.dataset.eventKey = item.event_key;
           button.innerHTML = `<strong>${escapeHtml(item.type || 'Incident')}</strong><span>${escapeHtml(incidentStatusLabel(item))} · ${escapeHtml(incidentSourceLabel(item))} · ${escapeHtml(formatIncidentWhen(item))}</span><span>${escapeHtml(incidentLocationLines(item).primary)}</span>`;
           let pointerStart = null;
           let activated = false;
@@ -351,7 +378,7 @@ MAP_WORKSPACE_JS = r"""
           const choose = () => {
             if (activated) return;
             activated = true;
-            selectIncident(item, {pan: false, userInitiated: true, pulse: true});
+            selectIncident(item, {pan: false, userInitiated: true, fromOverlap: true, pulse: true});
           };
           button.addEventListener('pointerdown', event => {
             ignoreClick = false;

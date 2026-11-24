@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.371 - 2026-11-24
+
+- Add Back to overlapping reports when an incident is opened from the map's multi-incident chooser. Returning restores the same choices and focuses the previously selected report on mobile; desktop details offer the same navigation. No schema migration or reauthentication is required.
+
 ### 0.1.370 - 2026-11-23
 
 - Show the blue freezing road contour and sample pins whenever the ice warning is visible. Dismissing the warning clears the map highlight; restoring it brings the highlight back. Remove the separate Hide map button. No schema migration or reauthentication is required.
