@@ -11,7 +11,9 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
-- Make desktop mouse-wheel zoom respond immediately around the pointer.
+### 0.1.373 - 2026-11-29
+
+- Make desktop mouse-wheel zoom respond immediately around the pointer. No schema migration or reauthentication is required.
 
 ### 0.1.372 - 2026-11-29
 
