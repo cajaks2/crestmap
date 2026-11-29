@@ -11,6 +11,8 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+- Show Caltrans Angeles Crest postmiles down to tenths at close zoom and reveal surveyed markers on other forest roads sooner.
+
 ### 0.1.345 - 2026-11-19
 
 - Count only nearly coincident incident pins in overlap badges and incident
