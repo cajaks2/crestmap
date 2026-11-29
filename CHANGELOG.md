@@ -11,7 +11,9 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
-- Show Caltrans Angeles Crest postmiles down to tenths at close zoom and reveal surveyed markers on other forest roads sooner.
+### 0.1.372 - 2026-11-29
+
+- Show Caltrans Angeles Crest postmiles down to tenths at close zoom and reveal surveyed markers on other forest roads sooner. No schema migration or reauthentication is required.
 
 ### 0.1.371 - 2026-11-24
 
