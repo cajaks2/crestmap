@@ -11,6 +11,8 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+- Show Caltrans Angeles Crest postmiles down to tenths at close zoom and reveal surveyed markers on other forest roads sooner.
+
 ### 0.1.371 - 2026-11-24
 
 - Add Back to overlapping reports when an incident is opened from the map's multi-incident chooser. Returning restores the same choices and focuses the previously selected report on mobile; desktop details offer the same navigation. No schema migration or reauthentication is required.

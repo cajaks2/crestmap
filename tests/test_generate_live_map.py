@@ -22,7 +22,7 @@ from generate_live_map import (
     load_incidents,
     summary_trend_bins,
 )
-from mile_markers import MILE_MARKERS
+from mile_markers import CREST_FRACTIONAL_POSTMILES, MILE_MARKERS
 from incident_marker_icons import INCIDENT_MARKER_SVGS, ICON_SOURCE_NAMES
 from scrape_chp_traffic import (
     connect_database,
@@ -137,6 +137,12 @@ def test_mile_marker_snapshot_covers_crest_and_forest_corridors():
     mount_baldy_miles = [point[0] for point in MILE_MARKERS["mount_baldy"]]
 
     assert crest_miles == list(range(25, 83))
+    assert [round(point[0] * 10) for point in CREST_FRACTIONAL_POSTMILES] == [
+        tenth for tenth in range(250, 821) if tenth % 10
+    ]
+    assert [point[0] for point in CREST_FRACTIONAL_POSTMILES if len(point) == 4] == [
+        25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9,
+    ]
     assert forest_miles == sorted(forest_miles)
     assert forest_miles[0] == 0.34
     assert forest_miles[-1] == 24.98
@@ -1286,8 +1292,10 @@ def test_build_html_embeds_counts_and_escaped_incident_data():
     assert "if (zoom < 12.5) return 5;" in html
     assert "if (zoom < 13.5) return 2;" in html
     assert "if (zoom < 14.5) return 1;" in html
-    assert "if (zoom < 15.5) return 0.5;" in html
-    assert "if (zoom < 16.5) return 0.25;" in html
+    assert "if (zoom < 16) return 0.5;" in html
+    assert "if (zoom < 17.5) return 0.2;" in html
+    assert "if (zoom < 15) return 0.5;" in html
+    assert "if (zoom < 16) return 0.25;" in html
 
     malibu_html = build_html(
         incidents,

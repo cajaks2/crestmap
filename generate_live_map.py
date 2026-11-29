@@ -20,7 +20,7 @@ from geo_bounds import REGION_BOUNDS, clear_coordinates_outside_region_bounds
 from speed_camera_ui import speed_camera_script
 from incident_filters import is_nearby_forest_highway_incident
 from incident_marker_icons import INCIDENT_MARKER_SVGS
-from mile_markers import MILE_MARKERS
+from mile_markers import CREST_FRACTIONAL_POSTMILES, MILE_MARKERS
 
 
 FREEZING_ROAD_GEOMETRY = json.loads(
@@ -1658,7 +1658,15 @@ def build_html(
     region = normalize_region(region)
     map_label = region_label(region)
     viewport = region_viewport(region)
-    roadway_mile_markers = MILE_MARKERS if region == "forest" else {}
+    roadway_mile_markers = {}
+    if region == "forest":
+        roadway_mile_markers = {
+            **MILE_MARKERS,
+            "crest": sorted(
+                MILE_MARKERS["crest"] + CREST_FRACTIONAL_POSTMILES,
+                key=lambda point: point[0],
+            ),
+        }
     offline_road_data = (
         {}
         if region == "forest"
@@ -4193,13 +4201,18 @@ def build_html(
       }});
     }}
 
-    function mileMarkerStep(zoom) {{
+    function mileMarkerStep(zoom, road) {{
       if (zoom < 11.5) return null;
       if (zoom < 12.5) return 5;
       if (zoom < 13.5) return 2;
       if (zoom < 14.5) return 1;
-      if (zoom < 15.5) return 0.5;
-      if (zoom < 16.5) return 0.25;
+      if (road === "crest") {{
+        if (zoom < 16) return 0.5;
+        if (zoom < 17.5) return 0.2;
+        return 0;
+      }}
+      if (zoom < 15) return 0.5;
+      if (zoom < 16) return 0.25;
       return 0;
     }}
 
@@ -4222,11 +4235,15 @@ def build_html(
     function renderMileMarkers() {{
       mileMarkerLayer.clearLayers();
       if (!mileMarkersVisible || currentRegion !== "forest") return;
-      const step = mileMarkerStep(map.getZoom());
-      if (step === null) return;
+      const zoom = map.getZoom();
       Object.entries(roadwayMileMarkers).forEach(([road, points]) => {{
-        sampledMileMarkers(points, step).forEach(([mile, latitude, longitude]) => {{
-          const label = mileMarkerLabel(mile);
+        const step = mileMarkerStep(zoom, road);
+        if (step === null) return;
+        const visiblePoints = road === "crest" && step
+          ? points.filter(([mile]) => Math.round(mile * 10) % Math.round(step * 10) === 0)
+          : sampledMileMarkers(points, step);
+        visiblePoints.forEach(([mile, latitude, longitude, prefix = ""]) => {{
+          const label = prefix + mileMarkerLabel(mile);
           const roadLabel = {{
             crest: "ACH",
             forest: "AFH",
@@ -8303,7 +8320,7 @@ def build_about_html(
         <div class="result"><strong>Camera source</strong><span><a href="https://cameras.alertcalifornia.org/" rel="noopener">ALERTCalifornia</a> | UC San Diego</span></div>
         <div class="result"><strong>Air-temperature sources</strong><span><a href="https://api.weather.gov/" rel="noopener">National Weather Service</a> station observations and <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> elevation-adjusted model estimates and six-hour forecasts. Forecasts shown alongside station observations also come from Open-Meteo.</span></div>
         <div class="result"><strong>Road-weather sources</strong><span><a href="https://api.weather.gov/alerts" rel="noopener">National Weather Service</a> active alerts and <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> six-hour elevation-aware precipitation forecasts. Road-weather markers are forecasts, not measured pavement conditions.</span></div>
-        <div class="result"><strong>Mile-marker sources</strong><span>Angeles Crest marker positions are interpolated from the Caltrans Linear Referencing System for SR-2 using <a href="https://postmile.dot.ca.gov/" rel="noopener">Caltrans postmiles</a>. Other forest corridors use <a href="https://dpw.gis.lacounty.gov/dpw/rest/services/road/MapServer/0" rel="noopener">LA County Public Works surveyed markers</a>.</span></div>
+        <div class="result"><strong>Mile-marker sources</strong><span>Angeles Crest whole-mile and tenth-mile positions are based on the Caltrans Linear Referencing System for SR-2. See <a href="https://postmile.dot.ca.gov/" rel="noopener">Caltrans postmiles</a>. Other forest corridors use <a href="https://dpw.gis.lacounty.gov/dpw/rest/services/road/MapServer/0" rel="noopener">LA County Public Works surveyed markers</a>.</span></div>
         <div class="result"><strong>Weather data license</strong><span>Open-Meteo data is provided under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>; see the <a href="https://open-meteo.com/en/licence" rel="noopener">Open-Meteo attribution and license information</a>. Crestmap selects and formats forecasts and derives road-weather indicators from them. <a href="https://www.weather.gov/disclaimer" rel="noopener">NOAA/NWS data</a> is public domain unless otherwise noted.</span></div>
         <div class="result"><strong>Map data</strong><span>&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>. Map data is available under the Open Database License (ODbL); base map tiles are provided by OpenStreetMap.</span></div>
         <div class="result"><strong>Aircraft source</strong><span>Aircraft positions are provided by <a href="https://opensky-network.org/" rel="noopener">The OpenSky Network</a>. See its <a href="https://opensky-network.org/about/terms-of-use" rel="noopener">data license and terms of use</a>.</span></div>
