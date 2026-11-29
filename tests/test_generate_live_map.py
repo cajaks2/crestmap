@@ -1230,6 +1230,11 @@ def test_build_html_embeds_counts_and_escaped_incident_data():
     assert "doubleClickZoom: true" in html
     assert "keyboard: false" in html
     assert "preferCanvas: false" in html
+    assert "scrollWheelZoom: !desktopPointer" in html
+    assert "setupDesktopWheelZoom();" in html
+    assert "if (event.ctrlKey) return;" in html
+    assert "L.DomEvent.getWheelDelta(event)" in html
+    assert "map.setZoomAround(wheelPoint, map.getZoom() + Math.sign(delta) * step, { animate: false });" in html
     assert "wheelDebounceTime: 15" in html
     assert "wheelPxPerZoomLevel: 12" in html
     assert "function setupTrackpadPinchZoom()" in html

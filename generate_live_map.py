@@ -3942,6 +3942,7 @@ def build_html(
       }}
     }} catch (_error) {{}}
     const compactMapRendering = window.matchMedia("(max-width: 1000px)").matches;
+    const desktopPointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const map = L.map("map", {{
       preferCanvas: false,
       tap: true,
@@ -3950,6 +3951,7 @@ def build_html(
       keyboard: false,
       zoomControl: false,
       zoomSnap: 0.25,
+      scrollWheelZoom: !desktopPointer,
       wheelDebounceTime: 15,
       wheelPxPerZoomLevel: 12,
       zoomAnimation: true,
@@ -3960,8 +3962,33 @@ def build_html(
       restoredMapView ? restoredMapView.zoom : {viewport["zoom"]}
     );
 
+    function setupDesktopWheelZoom() {{
+      if (!desktopPointer) return;
+      let wheelDelta = 0;
+      let wheelPoint = null;
+      let wheelFrame = null;
+
+      mapEl.addEventListener("wheel", (event) => {{
+        if (event.ctrlKey) return;
+        const delta = L.DomEvent.getWheelDelta(event);
+        if (!delta) return;
+        event.preventDefault();
+        wheelDelta += delta;
+        wheelPoint = map.mouseEventToContainerPoint(event);
+        if (wheelFrame !== null) return;
+        wheelFrame = window.requestAnimationFrame(() => {{
+          const delta = wheelDelta;
+          wheelDelta = 0;
+          wheelFrame = null;
+          if (!delta) return;
+          const step = Math.min(1.5, Math.max(0.25, Math.abs(delta) / 60));
+          map.setZoomAround(wheelPoint, map.getZoom() + Math.sign(delta) * step, {{ animate: false }});
+        }});
+      }}, {{ passive: false }});
+    }}
+
     function setupTrackpadPinchZoom() {{
-      if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+      if (!desktopPointer) return;
       let accumulatedDelta = 0;
       let pinchPoint = null;
       let animationFrame = null;
@@ -4027,6 +4054,7 @@ def build_html(
       mapEl.addEventListener("gesturecancel", finishNativeGesture, {{ capture: true, passive: false }});
     }}
 
+    setupDesktopWheelZoom();
     setupTrackpadPinchZoom();
     const offlineBasemapPane = map.createPane("offlineBasemap");
     offlineBasemapPane.style.zIndex = "175";
