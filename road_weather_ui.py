@@ -6,7 +6,8 @@ import json
 ROAD_WEATHER_CSS = """
     .road-weather-label { background: transparent; border: 0; }
     .road-weather-label span {
-      display: block; box-sizing: border-box; min-width: 31px; padding: 2px 4px;
+      display: flex; align-items: center; justify-content: center;
+      box-sizing: border-box; width: 100%; height: 100%; padding: 2px 4px;
       border: 1px solid rgba(255,255,255,.96); border-radius: 5px; color: #fff;
       box-shadow: 0 0 0 1px currentColor, 0 1px 4px rgba(20,31,24,.28);
       font: 800 8px/11px -apple-system,BlinkMacSystemFont,sans-serif; letter-spacing: .04em;
@@ -25,6 +26,7 @@ ROAD_WEATHER_CSS = """
     .road-weather-popup { color: #414940; font: 13px/1.55 -apple-system,BlinkMacSystemFont,sans-serif; }
     .road-weather-popup strong { color: #263122; font-size: 16px; }
     .road-weather-popup small { display: block; margin-top: 7px; max-width: 240px; }
+    .road-weather-popup .temperature-popup__forecast { margin-top: 9px; }
     .road-weather-map-popup { position: absolute; padding-bottom: 10px; text-align: left; }
     .road-weather-map-popup .leaflet-popup-content-wrapper {
       background: #fbfcf8; border: 1px solid #c8cec3; border-radius: 10px;
@@ -209,12 +211,20 @@ ROAD_WEATHER_JS = r"""
             title: `${point.name}: ${label}`,
             icon: L.divIcon({
               className: `road-weather-label is-${point.hazard}`,
-              html: `<span>${point.hazard === "rain_recent" ? "WET" : point.hazard === "rain_possible" ? "RAIN?" : point.hazard.toUpperCase()}</span>`, iconSize: [34,17], iconAnchor: [17,8]
+              html: `<span>${point.hazard === "rain_recent" ? "WET" : point.hazard === "rain_possible" ? "RAIN?" : point.hazard.toUpperCase()}</span>`, iconSize: [40,19], iconAnchor: [20,10]
             })
           });
+          const temperatures = (Array.isArray(point.temperature_forecast) ? point.temperature_forecast : [])
+            .map(item => {
+              const when = new Date(item.valid_at);
+              if (Number.isNaN(when.getTime()) || !Number.isFinite(item.temperature_f)) return null;
+              const hour = time.format(when);
+              return `<span class="temperature-popup__forecast-item"><span class="temperature-popup__forecast-time">${escapeHtml(hour)}</span><span class="temperature-popup__forecast-temp">${Math.round(item.temperature_f)}°</span></span>`;
+            }).filter(Boolean).join("");
+          const temperatureForecast = temperatures ? `<div class="temperature-popup__forecast"><div class="temperature-popup__forecast-title">Hourly air temperature forecast</div><div class="temperature-popup__forecast-values">${temperatures}</div></div>` : "";
           const recentDetail = `<b>${escapeHtml(hazardWindow)}</b><br>${elevation} ft<br>${escapeHtml(amount)}<small>Modeled recent rainfall, not a rain-gauge or road-surface measurement.</small>`;
           const forecastDetail = `<b>${hazardWindowLabel}: ${escapeHtml(hazardWindow)}</b>${checkedThrough ? `<br>Forecast checked through ${escapeHtml(checkedThrough)}` : ""}<br>${elevation} ft · ${point.precipitation_probability}% chance<br>${escapeHtml(amount)}<small>Hourly forecast guidance may shift. Check posted closures and chain controls before travel.</small>`;
-          marker.bindPopup(`<div class="road-weather-popup"><strong>${label}</strong><br>${escapeHtml(point.name)}<br>${point.hazard === "rain_recent" ? recentDetail : forecastDetail}</div>`, { className: "road-weather-map-popup", maxWidth: 280, offset: [0,-14], autoPanPadding: [32,32] });
+          marker.bindPopup(`<div class="road-weather-popup"><strong>${label}</strong><br>${escapeHtml(point.name)}<br>${point.hazard === "rain_recent" ? recentDetail : forecastDetail}${temperatureForecast}</div>`, { className: "road-weather-map-popup", maxWidth: 280, offset: [0,-14], autoPanPadding: [32,32] });
           marker.on("popupopen", () => { popupOpen = true; });
           marker.on("popupclose", () => {
             popupOpen = false;

@@ -52,6 +52,9 @@ def test_forecasts_classify_rain_snow_and_possible_ice():
     assert rain and {point["hazard"] for point in rain} == {"rain"}
     assert snow and {point["hazard"] for point in snow} == {"snow"}
     assert ice and {point["hazard"] for point in ice} == {"ice"}
+    for point in (rain[0], snow[0], ice[0]):
+        assert len(point["temperature_forecast"]) == weather.FORECAST_HOURS
+        assert point["temperature_forecast"][0]["temperature_f"] in (42.0, 32.0, 31.0)
     assert rain[0]["starts_at"] == dt.datetime.fromtimestamp(NOW, dt.timezone.utc).isoformat()
     assert rain[0]["ends_at"] == dt.datetime.fromtimestamp(NOW + weather.FORECAST_HOURS * 3600, dt.timezone.utc).isoformat()
     assert rain[0]["periods"] == [{
@@ -119,6 +122,8 @@ def test_forecast_retains_recent_modeled_rain():
         row["hourly"]["rain"][:2] = [0.1, 0.1]
     points = weather.parse_forecasts(payload, "malibu", NOW)
     assert points and {point["hazard"] for point in points} == {"rain_recent"}
+    assert points[0]["temperature_forecast"][0]["valid_at"] == dt.datetime.fromtimestamp(
+        NOW + 3600, dt.timezone.utc).isoformat()
 
 
 def test_hourly_precipitation_timestamp_is_end_of_hour():
@@ -232,6 +237,9 @@ def test_endpoint_and_map_layer_menu(tmp_path, monkeypatch):
     assert "Forecast checked through" in rendered
     assert "Modeled recent rainfall, not a rain-gauge" in rendered
     assert 'point.hazard === "rain_recent" ? recentDetail : forecastDetail' in rendered
+    assert 'Hourly air temperature forecast' in rendered
+    assert 'temperature_forecast' in rendered
+    assert 'iconSize: [40,19], iconAnchor: [20,10]' in rendered
     assert 'document.createElement("button")' in rendered
     assert 'className = "road-weather-alert-details"' in rendered
     assert 'if (!enabled || inFlight || document.hidden) return;' in rendered

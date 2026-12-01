@@ -148,6 +148,11 @@ def parse_forecasts(payload, region, now):
             "rain_inches": round(rain_inches, 2),
             "snow_inches": round(snow_inches, 2),
             "minimum_temperature_f": round(min_temperature, 1),
+            "temperature_forecast": [
+                {"valid_at": dt.datetime.fromtimestamp(item[0], dt.timezone.utc).isoformat(),
+                 "temperature_f": round(item[1], 1)}
+                for item in upcoming[:6]
+            ],
             "minimum_freezing_level_m": round(min_freezing_level, 1),
             "starts_at": dt.datetime.fromtimestamp(affected[0][0] - 3600, dt.timezone.utc).isoformat(),
             "ends_at": dt.datetime.fromtimestamp(affected[-1][0], dt.timezone.utc).isoformat(),

@@ -51,6 +51,7 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     recent = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
     assert recent['status'] == 'recent'
     assert recent['points'][0]['temperature_f'] == 30
+    assert recent['forecast_points'][0]['temperature_f'] == 29
     assert recent['points'][0]['latitude'] == ROAD_LAT
     point['recent_freezing'] = [{'valid_at': (NOW - dt.timedelta(hours=48)).isoformat(), 'temperature_f': 24}]
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'recent'
@@ -58,6 +59,24 @@ def test_freezing_caution_uses_fresh_road_air_temperatures():
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'forecast'
     point['road'] = False
     assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
+
+
+def test_freezing_contours_keep_future_samples_with_recent_freezing():
+    point = {'name': "Newcomb's Ranch", 'latitude': ROAD_LAT, 'longitude': ROAD_LON,
+             'road': True, 'kind': 'estimate', 'temperature_f': 40,
+             'valid_at': NOW.isoformat(),
+             'recent_freezing': [{'valid_at': (NOW - dt.timedelta(hours=2)).isoformat(),
+                                  'temperature_f': 30}],
+             'forecast': [{'valid_at': (NOW + dt.timedelta(hours=2)).isoformat(),
+                           'temperature_f': 28}]}
+    result = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
+    assert result['status'] == 'recent'
+    assert result['points'][0]['temperature_f'] == 30
+    assert result['forecast_points'][0]['temperature_f'] == 28
+    from community_weather_ui import JS
+    assert "renderFreezingRoads(freezingData.forecast_points || [], true," in JS
+    assert "color:forecast ? '#83c7e5' : '#2e80b6'" in JS
+    assert "dashArray:overlay ? '8 10' : undefined" in JS
 
 
 def test_detailed_crest_geometry_tracks_sampled_highway():

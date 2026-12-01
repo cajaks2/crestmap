@@ -11,6 +11,11 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.374 - 2026-12-01
+
+- Center road-weather labels and show the next six hourly air-temperature forecasts in rain, wet, snow, and ice popups.
+- Show future freezing guidance as a lighter blue road contour alongside the darker current or recent freezing contour. No schema migration or reauthentication is required.
+
 ### 0.1.373 - 2026-11-29
 
 - Make desktop mouse-wheel zoom respond immediately around the pointer. No schema migration or reauthentication is required.

@@ -334,7 +334,7 @@ JS = r"""
         }
         return path;
       }
-      function renderFreezingRoads(points) {
+      function renderFreezingRoads(points, forecast = false, overlay = false) {
         const spansByRoad = new Map();
         for (const point of points) {
           const nearest = nearestFreezingRoad(point);
@@ -358,10 +358,13 @@ JS = r"""
           for (const [start, end] of merged) {
             const path = roadSlice(geometry, start, end);
             if (path.length < 2) continue;
-            L.polyline(path, {pane:'freezingRoads',interactive:false,color:'#edfaff',weight:13,
+            if (!overlay) L.polyline(path, {pane:'freezingRoads',interactive:false,
+              color:forecast ? '#f5fcff' : '#edfaff',weight:13,
               opacity:.95,className:'freezing-road-line'}).addTo(freezingLayer);
-            L.polyline(path, {pane:'freezingRoads',interactive:false,color:'#2e80b6',weight:7,
-              opacity:.9,className:'freezing-road-line'}).addTo(freezingLayer);
+            L.polyline(path, {pane:'freezingRoads',interactive:false,
+              color:forecast ? '#83c7e5' : '#2e80b6',weight:overlay ? 5 : 7,
+              dashArray:overlay ? '8 10' : undefined,
+              opacity:forecast ? .85 : .9,className:'freezing-road-line'}).addTo(freezingLayer);
           }
         }
       }
@@ -388,7 +391,9 @@ JS = r"""
         if (!freezingMapVisible || !freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        renderFreezingRoads(points);
+        if (freezingData.status !== 'forecast') renderFreezingRoads(points);
+        renderFreezingRoads(freezingData.forecast_points || [], true,
+          freezingData.status !== 'forecast');
         for (const point of points) {
           const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
             iconSize:[28,28],iconAnchor:[14,14]});
@@ -397,7 +402,7 @@ JS = r"""
             : freezingData.status === 'forecast' ? 'Forecast at or below freezing'
             : 'At or below freezing now';
           marker.bindPopup(`<strong>${escape(point.name)}</strong><br>${timing}: ${Math.round(point.temperature_f)}°F`
-            + `${freezingData.status === 'recent' ? ` · ${escape(time(point.valid_at))}` : ''}`
+            + `${freezingData.status !== 'current' ? ` · ${escape(time(point.valid_at))}` : ''}`
             + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`,
             {className:'freezing-sample-popup',maxWidth:240});
           marker.bindTooltip(`${escape(point.name)} · ${Math.round(point.temperature_f)}°F`,
