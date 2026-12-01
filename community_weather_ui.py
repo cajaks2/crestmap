@@ -334,7 +334,7 @@ JS = r"""
         }
         return path;
       }
-      function renderFreezingRoads(points, forecast = false, overlay = false) {
+      function renderFreezingRoads(points, forecast = false, underlay = false) {
         const spansByRoad = new Map();
         for (const point of points) {
           const nearest = nearestFreezingRoad(point);
@@ -358,12 +358,11 @@ JS = r"""
           for (const [start, end] of merged) {
             const path = roadSlice(geometry, start, end);
             if (path.length < 2) continue;
-            if (!overlay) L.polyline(path, {pane:'freezingRoads',interactive:false,
-              color:forecast ? '#f5fcff' : '#edfaff',weight:13,
+            L.polyline(path, {pane:'freezingRoads',interactive:false,
+              color:forecast ? '#f5fcff' : '#edfaff',weight:underlay ? 19 : 13,
               opacity:.95,className:'freezing-road-line'}).addTo(freezingLayer);
             L.polyline(path, {pane:'freezingRoads',interactive:false,
-              color:forecast ? '#83c7e5' : '#2e80b6',weight:overlay ? 5 : 7,
-              dashArray:overlay ? '8 10' : undefined,
+              color:forecast ? '#83c7e5' : '#2e80b6',weight:underlay ? 16 : 7,
               opacity:forecast ? .85 : .9,className:'freezing-road-line'}).addTo(freezingLayer);
           }
         }
@@ -391,9 +390,9 @@ JS = r"""
         if (!freezingMapVisible || !freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        if (freezingData.status !== 'forecast') renderFreezingRoads(points);
         renderFreezingRoads(freezingData.forecast_points || [], true,
           freezingData.status !== 'forecast');
+        if (freezingData.status !== 'forecast') renderFreezingRoads(points);
         for (const point of points) {
           const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
             iconSize:[28,28],iconAnchor:[14,14]});

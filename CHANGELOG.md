@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.375 - 2026-12-01
+
+- Keep the current or recent freezing contour solid where forecast guidance overlaps it; show forecast freezing as a light blue underlay or a separate solid line. No schema migration or reauthentication is required.
+
 ### 0.1.374 - 2026-12-01
 
 - Center road-weather labels and show the next six hourly air-temperature forecasts in rain, wet, snow, and ice popups.

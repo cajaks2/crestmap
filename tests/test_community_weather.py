@@ -76,7 +76,8 @@ def test_freezing_contours_keep_future_samples_with_recent_freezing():
     from community_weather_ui import JS
     assert "renderFreezingRoads(freezingData.forecast_points || [], true," in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6'" in JS
-    assert "dashArray:overlay ? '8 10' : undefined" in JS
+    assert "weight:underlay ? 16 : 7" in JS
+    assert "dashArray" not in JS
 
 
 def test_detailed_crest_geometry_tracks_sampled_highway():
