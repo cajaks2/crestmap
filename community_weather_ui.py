@@ -42,6 +42,8 @@ CSS = """
   .freezing-map-point{box-sizing:border-box;display:grid;place-items:center;width:28px;height:28px;
     border:2px solid white;border-radius:50%;background:#297c9f;box-shadow:0 0 0 3px #297c9f66,0 2px 8px #18202666;
     color:white;font:17px/1 system-ui}
+  .freezing-map-point.is-forecast{width:24px;height:24px;background:#a9dcf0;
+    box-shadow:0 0 0 2px #83c7e580,0 2px 6px #18202655;color:#20536b;font:15px/1 system-ui}
   .leaflet-tooltip.freezing-sample-tooltip{position:absolute;box-sizing:border-box;max-width:min(220px,calc(100vw - 32px));
     white-space:normal;overflow-wrap:break-word;padding:7px 10px;border:1px solid #80b2c7;
     border-radius:8px;background:#f8fcff;box-shadow:0 3px 12px #20374455;
@@ -390,20 +392,39 @@ JS = r"""
         if (!freezingMapVisible || !freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        renderFreezingRoads(freezingData.forecast_points || [], true);
+        const forecastPoints = (freezingData.forecast_points || []).filter(point =>
+          Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
+        renderFreezingRoads(forecastPoints, true);
         if (freezingData.status !== 'forecast') renderFreezingRoads(points);
-        for (const point of points) {
-          const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
-            iconSize:[28,28],iconAnchor:[14,14]});
-          const marker = L.marker([point.latitude, point.longitude], {icon, pane:'freezingPoints'});
-          const timing = freezingData.status === 'recent' ? 'Recently at or below freezing'
-            : freezingData.status === 'forecast' ? 'Forecast at or below freezing'
+        const currentLocations = new Set(points.map(point => `${point.latitude},${point.longitude}`));
+        const forecastPixels = [];
+        const markers = freezingData.status === 'forecast'
+          ? points.map(point => ({point, forecast:true}))
+          : [...forecastPoints.map(point => ({point, forecast:true})),
+             ...points.map(point => ({point, forecast:false}))];
+        for (const {point, forecast} of markers) {
+          if (forecast) {
+            const pixel = map.latLngToContainerPoint([point.latitude, point.longitude]);
+            if (forecastPixels.some(other => Math.hypot(pixel.x - other.x, pixel.y - other.y) < 56)) continue;
+            forecastPixels.push(pixel);
+          }
+          const besideCurrent = forecast && freezingData.status !== 'forecast'
+            && currentLocations.has(`${point.latitude},${point.longitude}`);
+          const icon = L.divIcon({className:'',
+            html:`<span class="freezing-map-point${forecast ? ' is-forecast' : ''}" aria-hidden="true">❄</span>`,
+            iconSize:forecast ? [24,24] : [28,28],
+            iconAnchor:forecast ? (besideCurrent ? [-4,0] : [12,12]) : [14,14]});
+          const marker = L.marker([point.latitude, point.longitude], {
+            icon, pane:'freezingPoints', title:`${point.name}: ${forecast ? 'forecast' : freezingData.status} freezing air`
+          });
+          const timing = forecast ? 'Forecast at or below freezing'
+            : freezingData.status === 'recent' ? 'Recently at or below freezing'
             : 'At or below freezing now';
           marker.bindPopup(`<strong>${escape(point.name)}</strong><br>${timing}: ${Math.round(point.temperature_f)}°F`
-            + `${freezingData.status !== 'current' ? ` · ${escape(time(point.valid_at))}` : ''}`
+            + `${forecast || freezingData.status === 'recent' ? ` · ${escape(time(point.valid_at))}` : ''}`
             + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`,
             {className:'freezing-sample-popup',maxWidth:240});
-          marker.bindTooltip(`${escape(point.name)} · ${Math.round(point.temperature_f)}°F`,
+          marker.bindTooltip(`${forecast ? 'Forecast · ' : ''}${escape(point.name)} · ${Math.round(point.temperature_f)}°F`,
             {className:'freezing-sample-tooltip',direction:'top',offset:[0,-10]});
           freezingLayer.addLayer(marker);
         }
@@ -716,6 +737,7 @@ JS = r"""
         } catch (error) { status.textContent = error.message; }
         finally { submit.disabled = false; }
       });
+      map.on('zoomend', () => { if (freezingMapVisible) renderFreezingMap(); });
       updateFreezing(); updateReports();
       setInterval(() => { if (!document.hidden) updateFreezing(); }, 15*60*1000);
       setInterval(() => { if (!document.hidden) updateReports(); }, 60*1000);

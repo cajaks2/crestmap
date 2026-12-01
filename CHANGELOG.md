@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.377 - 2026-12-01
+
+- Show smaller light blue snowflake sample pins for future freezing forecasts, including locations that also have recent freezing guidance. Forecast pin popups show the modeled temperature and forecast time. No schema migration or reauthentication is required.
+
 ### 0.1.376 - 2026-12-01
 
 - Narrow the future freezing contour while retaining white outlines on both lines, and place road contours and sample pins below weather labels and incident markers. Describe recent and forecast freezing together when both are shown. No schema migration or reauthentication is required.

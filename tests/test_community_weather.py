@@ -74,7 +74,7 @@ def test_freezing_contours_keep_future_samples_with_recent_freezing():
     assert result['points'][0]['temperature_f'] == 30
     assert result['forecast_points'][0]['temperature_f'] == 28
     from community_weather_ui import JS
-    assert "renderFreezingRoads(freezingData.forecast_points || [], true)" in JS
+    assert "renderFreezingRoads(forecastPoints, true)" in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6'" in JS
     assert "color:forecast ? '#f5fcff' : '#edfaff',weight:forecast ? 9 : 13" in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6',weight:forecast ? 4 : 7" in JS
@@ -212,6 +212,9 @@ def test_report_api_and_map_controls(tmp_path):
         assert "className:'freezing-sample-tooltip'" in page.text
         assert '.leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper' in page.text
         assert "className:'freezing-sample-popup'" in page.text
+        assert '.freezing-map-point.is-forecast' in page.text
+        assert 'forecast ? (besideCurrent ? [-4,0] : [12,12]) : [14,14]' in page.text
+        assert "forecast ? 'Forecast at or below freezing'" in page.text
         response = client.post('/api/v1/road-reports', json=payload())
         assert response.status_code == 201, response.text
         report_id = response.json()['id']
