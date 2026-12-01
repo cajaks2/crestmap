@@ -74,10 +74,15 @@ def test_freezing_contours_keep_future_samples_with_recent_freezing():
     assert result['points'][0]['temperature_f'] == 30
     assert result['forecast_points'][0]['temperature_f'] == 28
     from community_weather_ui import JS
-    assert "renderFreezingRoads(freezingData.forecast_points || [], true," in JS
+    assert "renderFreezingRoads(freezingData.forecast_points || [], true)" in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6'" in JS
-    assert "weight:underlay ? 16 : 7" in JS
+    assert "color:forecast ? '#f5fcff' : '#edfaff',weight:forecast ? 9 : 13" in JS
+    assert "color:forecast ? '#83c7e5' : '#2e80b6',weight:forecast ? 4 : 7" in JS
     assert "dashArray" not in JS
+    assert "Recent + forecast freeze · ice possible" in JS
+    assert "Freezing now + forecast · ice possible" in JS
+    assert "map.createPane('freezingRoads').style.zIndex = '410'" in JS
+    assert "map.createPane('freezingPoints').style.zIndex = '435'" in JS
 
 
 def test_detailed_crest_geometry_tracks_sampled_highway():
@@ -200,8 +205,8 @@ def test_report_api_and_map_controls(tmp_path):
         assert 'id="freezing-map-close"' not in page.text
         assert 'if (dismissed) clearFreezingMap();' in page.text
         assert 'else showFreezingMap();' in page.text
-        assert "map.createPane('freezingRoads').style.zIndex = '620'" in page.text
-        assert "map.createPane('freezingPoints').style.zIndex = '640'" in page.text
+        assert "map.createPane('freezingRoads').style.zIndex = '410'" in page.text
+        assert "map.createPane('freezingPoints').style.zIndex = '435'" in page.text
         assert "pane:'freezingRoads',interactive:false" in page.text
         assert '.leaflet-tooltip.freezing-sample-tooltip' in page.text
         assert "className:'freezing-sample-tooltip'" in page.text

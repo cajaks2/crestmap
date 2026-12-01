@@ -259,9 +259,9 @@ JS = r"""
       const saveVotes = () => { try { localStorage.setItem(voteStoreKey, JSON.stringify(votes)); } catch (_) {} };
       const layer = L.layerGroup().addTo(map);
       const freezingLayer = L.featureGroup();
-      map.createPane('freezingRoads').style.zIndex = '620';
+      map.createPane('freezingRoads').style.zIndex = '410';
       map.getPane('freezingRoads').style.pointerEvents = 'none';
-      map.createPane('freezingPoints').style.zIndex = '640';
+      map.createPane('freezingPoints').style.zIndex = '435';
       let freezingData = null, freezingMapVisible = false;
       const freezingRoads = {...offlineRoads, ...detailedFreezingRoads};
       const freezingRoadNames = currentRegion === 'forest' ? [
@@ -334,7 +334,7 @@ JS = r"""
         }
         return path;
       }
-      function renderFreezingRoads(points, forecast = false, underlay = false) {
+      function renderFreezingRoads(points, forecast = false) {
         const spansByRoad = new Map();
         for (const point of points) {
           const nearest = nearestFreezingRoad(point);
@@ -359,10 +359,10 @@ JS = r"""
             const path = roadSlice(geometry, start, end);
             if (path.length < 2) continue;
             L.polyline(path, {pane:'freezingRoads',interactive:false,
-              color:forecast ? '#f5fcff' : '#edfaff',weight:underlay ? 19 : 13,
+              color:forecast ? '#f5fcff' : '#edfaff',weight:forecast ? 9 : 13,
               opacity:.95,className:'freezing-road-line'}).addTo(freezingLayer);
             L.polyline(path, {pane:'freezingRoads',interactive:false,
-              color:forecast ? '#83c7e5' : '#2e80b6',weight:underlay ? 16 : 7,
+              color:forecast ? '#83c7e5' : '#2e80b6',weight:forecast ? 4 : 7,
               opacity:forecast ? .85 : .9,className:'freezing-road-line'}).addTo(freezingLayer);
           }
         }
@@ -390,8 +390,7 @@ JS = r"""
         if (!freezingMapVisible || !freezingData) return;
         const points = freezingData.points.filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        renderFreezingRoads(freezingData.forecast_points || [], true,
-          freezingData.status !== 'forecast');
+        renderFreezingRoads(freezingData.forecast_points || [], true);
         if (freezingData.status !== 'forecast') renderFreezingRoads(points);
         for (const point of points) {
           const icon = L.divIcon({className:'',html:'<span class="freezing-map-point" aria-hidden="true">❄</span>',
@@ -463,11 +462,15 @@ JS = r"""
             return;
           }
           caution.dataset.status = data.status;
-          caution.dataset.fullLabel = data.status === 'current' ? '❄ Freezing air · ice possible'
-            : data.status === 'recent' ? '❄ Recent freeze · ice may linger'
+          const hasForecast = Array.isArray(data.forecast_points) && data.forecast_points.length > 0;
+          caution.dataset.fullLabel = data.status === 'current'
+            ? (hasForecast ? '❄ Freezing now + forecast · ice possible' : '❄ Freezing air · ice possible')
+            : data.status === 'recent'
+              ? (hasForecast ? '❄ Recent + forecast freeze · ice possible' : '❄ Recent freeze · ice may linger')
             : '❄ Freezing forecast · ice possible';
           caution.dataset.shortLabel = data.status === 'current' ? '❄ Ice possible'
-            : data.status === 'recent' ? '❄ Ice may linger' : '❄ Ice forecast';
+            : data.status === 'recent' ? (hasForecast ? '❄ Ice possible' : '❄ Ice may linger')
+            : '❄ Ice forecast';
           syncTopControlRoom();
           caution.setAttribute('aria-label', `${caution.dataset.fullLabel}. ${data.count} modeled cold-air road locations. Focus on map.`);
           freezingData = data;
