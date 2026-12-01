@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.378 - 2026-12-01
+
+- Center the dismiss icons in the NWS and freezing warning panels with matching geometric crosses. No schema migration or reauthentication is required.
+
 ### 0.1.377 - 2026-12-01
 
 - Show smaller light blue snowflake sample pins for future freezing forecasts, including locations that also have recent freezing guidance. Forecast pin popups show the modeled temperature and forecast time. No schema migration or reauthentication is required.

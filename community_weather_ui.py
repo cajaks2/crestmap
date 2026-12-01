@@ -32,6 +32,15 @@ CSS = """
   .freezing-dismiss{flex:none;width:36px;height:34px;border:0;border-left:1px solid #c6dce5;
     background:transparent;color:#4b6877;font:22px/34px system-ui;cursor:pointer}
   .freezing-dismiss:hover,.freezing-dismiss:focus-visible{background:#dfedf3;color:#173e51}
+  .freezing-dismiss,.road-weather-alert-dismiss{position:relative;font-size:0;line-height:0}
+  .freezing-dismiss::before,.freezing-dismiss::after,
+  .road-weather-alert-dismiss::before,.road-weather-alert-dismiss::after{
+    content:"";position:absolute;left:50%;top:50%;width:14px;height:2px;
+    border-radius:1px;background:currentColor}
+  .freezing-dismiss::before,.road-weather-alert-dismiss::before{
+    transform:translate(-50%,-50%) rotate(45deg)}
+  .freezing-dismiss::after,.road-weather-alert-dismiss::after{
+    transform:translate(-50%,-50%) rotate(-45deg)}
   #map:not(.map-alert-inline):has(.road-weather-alert-shell:not([hidden])) .freezing-banner{top:100px}
   .road-weather-alert-details{box-sizing:border-box;position:absolute;
     --detail-top:100px;top:var(--detail-top);left:12px;right:12px;

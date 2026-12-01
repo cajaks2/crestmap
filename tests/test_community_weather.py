@@ -196,6 +196,8 @@ def test_report_api_and_map_controls(tmp_path):
         assert 'value="accident"' in page.text
         assert 'report-location-section.needs-location' in page.text
         assert 'id="freezing-caution"' in page.text
+        assert '.freezing-dismiss,.road-weather-alert-dismiss{position:relative;font-size:0;line-height:0}' in page.text
+        assert 'transform:translate(-50%,-50%) rotate(45deg)' in page.text
         assert 'id="freezing-restore"' in page.text
         assert "restoreFreezing.hidden = !dismissed" in page.text
         assert "topLeftControls.append(layerMenu, restoreFreezing)" in page.text
