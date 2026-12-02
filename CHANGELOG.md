@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.382 - 2026-12-01
+
+- Move freezing snowflake pins to a nearby clear spot when road-weather badges such as SNOW would overlap them. Recheck placement after weather markers redraw and map zooms. No schema migration or reauthentication is required.
+
 ### 0.1.381 - 2026-12-01
 
 - When modeled air is freezing now at a road sample, show only its current contour and popup reading at that location; keep forecast guidance for other road samples. No schema migration or reauthentication is required.

@@ -159,7 +159,10 @@ ROAD_WEATHER_JS = r"""
         layer.clearLayers();
         alertShell.hidden = true;
         closeAlertDetails();
-        if (!enabled) return;
+        if (!enabled) {
+          document.dispatchEvent(new Event("crestmap-road-weather-rendered"));
+          return;
+        }
         const visibleAlerts = alerts.filter(alert => !(dismissedAlerts
           && Number(dismissedAlerts.until) > Date.now()
           && dismissedAlerts.events?.includes(alert.event)));
@@ -239,6 +242,7 @@ ROAD_WEATHER_JS = r"""
             if (element) element.style.filter = `grayscale(${Math.round(fadeProgress * 60)}%)`;
           }
         });
+        document.dispatchEvent(new Event("crestmap-road-weather-rendered"));
       }
       async function refresh() {
         if (!enabled || inFlight || document.hidden) return;

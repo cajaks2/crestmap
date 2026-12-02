@@ -392,6 +392,28 @@ JS = r"""
         map.removeLayer(freezingLayer);
         syncTopControlRoom();
       }
+      function weatherLabelBoxes() {
+        return (window.chpLiveMap.roadWeatherLayer?.getLayers() || []).flatMap(marker => {
+          if (!marker.getElement?.()) return [];
+          const pixel = map.latLngToContainerPoint(marker.getLatLng());
+          return [{left:pixel.x - 20, right:pixel.x + 20,
+            top:pixel.y - 10, bottom:pixel.y + 9}];
+        });
+      }
+      function freezingPinPlacement(pixel, size, blockers) {
+        const offsets = [[0,0], [0,-32], [32,0], [-32,0], [0,32],
+          [32,-32], [-32,-32], [32,32], [-32,32]];
+        const bounds = map.getSize();
+        for (const [dx, dy] of offsets) {
+          const box = {left:pixel.x + dx - size/2, right:pixel.x + dx + size/2,
+            top:pixel.y + dy - size/2, bottom:pixel.y + dy + size/2};
+          if (box.left < 2 || box.top < 2 || box.right > bounds.x - 2 || box.bottom > bounds.y - 2) continue;
+          if (blockers.some(other => box.left < other.right + 4 && box.right > other.left - 4
+            && box.top < other.bottom + 4 && box.bottom > other.top - 4)) continue;
+          return {dx, dy, box};
+        }
+        return null;
+      }
       function renderFreezingMap() {
         freezingLayer.clearLayers();
         if (!freezingMapVisible || !freezingData) return;
@@ -410,23 +432,27 @@ JS = r"""
         const currentPixels = freezingData.status === 'forecast' ? []
           : points.map(point => map.latLngToContainerPoint([point.latitude, point.longitude]));
         const forecastPixels = [];
+        const pinBoxes = weatherLabelBoxes();
         const markers = freezingData.status === 'forecast'
           ? points.map(point => ({point, forecast:true, future:point}))
-          : [...visibleForecastPoints.filter(point => !currentLocations.has(locationKey(point)))
-               .map(point => ({point, forecast:true, future:point})),
-             ...points.map(point => ({point, forecast:false,
-               future:forecastByLocation.get(locationKey(point))}))];
+          : [...points.map(point => ({point, forecast:false,
+               future:forecastByLocation.get(locationKey(point))})),
+             ...visibleForecastPoints.filter(point => !currentLocations.has(locationKey(point)))
+               .map(point => ({point, forecast:true, future:point}))];
         for (const {point, forecast, future} of markers) {
+          const pixel = map.latLngToContainerPoint([point.latitude, point.longitude]);
           if (forecast) {
-            const pixel = map.latLngToContainerPoint([point.latitude, point.longitude]);
             if ([...forecastPixels, ...currentPixels].some(other =>
               Math.hypot(pixel.x - other.x, pixel.y - other.y) < 56)) continue;
-            forecastPixels.push(pixel);
           }
+          const size = forecast ? 24 : 28;
+          const placement = freezingPinPlacement(pixel, size, pinBoxes);
+          if (!placement) continue;
+          if (forecast) forecastPixels.push(pixel);
+          pinBoxes.push(placement.box);
           const icon = L.divIcon({className:'',
             html:`<span class="freezing-map-point${forecast ? ' is-forecast' : ''}" aria-hidden="true">❄</span>`,
-            iconSize:forecast ? [24,24] : [28,28],
-            iconAnchor:forecast ? [12,12] : [14,14]});
+            iconSize:[size,size], iconAnchor:[size/2 - placement.dx,size/2 - placement.dy]});
           const marker = L.marker([point.latitude, point.longitude], {
             icon, pane:'freezingPoints', title:forecast ? 'Forecast freezing air' : 'Freezing air'
           });
@@ -750,7 +776,16 @@ JS = r"""
         } catch (error) { status.textContent = error.message; }
         finally { submit.disabled = false; }
       });
-      map.on('zoomend', () => { if (freezingMapVisible) renderFreezingMap(); });
+      let freezingRenderFrame = null;
+      function scheduleFreezingRender() {
+        if (!freezingMapVisible || freezingRenderFrame !== null) return;
+        freezingRenderFrame = requestAnimationFrame(() => {
+          freezingRenderFrame = null;
+          if (freezingMapVisible) renderFreezingMap();
+        });
+      }
+      map.on('zoomend', scheduleFreezingRender);
+      document.addEventListener('crestmap-road-weather-rendered', scheduleFreezingRender);
       updateFreezing(); updateReports();
       setInterval(() => { if (!document.hidden) updateFreezing(); }, 15*60*1000);
       setInterval(() => { if (!document.hidden) updateReports(); }, 60*1000);
