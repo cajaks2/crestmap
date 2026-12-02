@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.379 - 2026-12-01
+
+- Extend future freezing road guidance from three to six hours to match the hourly temperature popup; modeled temperatures must still be at or below 32°F before a road section is highlighted. No schema migration or reauthentication is required.
+
 ### 0.1.378 - 2026-12-01
 
 - Center the dismiss icons in the NWS and freezing warning panels with matching geometric crosses. No schema migration or reauthentication is required.

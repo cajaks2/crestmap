@@ -6,7 +6,7 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from app import WebSettings, create_app
-from freezing_caution import RECENT_LOOKBACK_SECONDS, freezing_caution
+from freezing_caution import FORECAST_LOOKAHEAD_SECONDS, RECENT_LOOKBACK_SECONDS, freezing_caution
 from generate_live_map import FREEZING_ROAD_GEOMETRY
 from road_reports import (ROAD_REPORT_ACTIONS_TOTAL, RoadReportError, confirm_report,
                           flag_report, get_active_report, list_active_reports, submit_report)
@@ -83,6 +83,22 @@ def test_freezing_contours_keep_future_samples_with_recent_freezing():
     assert "Freezing now + forecast · ice possible" in JS
     assert "map.createPane('freezingRoads').style.zIndex = '410'" in JS
     assert "map.createPane('freezingPoints').style.zIndex = '435'" in JS
+
+
+def test_freezing_forecast_includes_later_hours_shown_in_temperature_popup():
+    assert FORECAST_LOOKAHEAD_SECONDS == 6 * 3600
+    point = {'name': 'Angeles Crest Highway near mile 57', 'latitude': ROAD_LAT,
+             'longitude': ROAD_LON, 'road': True, 'kind': 'estimate',
+             'temperature_f': 34, 'valid_at': NOW.isoformat(),
+             'forecast': [
+                 {'valid_at': (NOW + dt.timedelta(hours=2)).isoformat(), 'temperature_f': 32.3},
+                 {'valid_at': (NOW + dt.timedelta(hours=4)).isoformat(), 'temperature_f': 31.6},
+             ]}
+    result = freezing_caution({'region': 'forest', 'points': [point]}, NOW)
+    assert result['status'] == 'forecast'
+    assert result['forecast_points'][0]['temperature_f'] == 31.6
+    point['forecast'][1]['valid_at'] = (NOW + dt.timedelta(hours=7)).isoformat()
+    assert freezing_caution({'region': 'forest', 'points': [point]}, NOW)['status'] == 'none'
 
 
 def test_detailed_crest_geometry_tracks_sampled_highway():
