@@ -399,17 +399,20 @@ JS = r"""
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
         const forecastPoints = (freezingData.forecast_points || []).filter(point =>
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
-        renderFreezingRoads(forecastPoints, true);
-        if (freezingData.status !== 'forecast') renderFreezingRoads(points);
         const locationKey = point => `${point.latitude},${point.longitude}`;
         const currentLocations = new Set(points.map(locationKey));
-        const forecastByLocation = new Map(forecastPoints.map(point => [locationKey(point), point]));
+        const visibleForecastPoints = freezingData.status === 'current'
+          ? forecastPoints.filter(point => !currentLocations.has(locationKey(point)))
+          : forecastPoints;
+        renderFreezingRoads(visibleForecastPoints, true);
+        if (freezingData.status !== 'forecast') renderFreezingRoads(points);
+        const forecastByLocation = new Map(visibleForecastPoints.map(point => [locationKey(point), point]));
         const currentPixels = freezingData.status === 'forecast' ? []
           : points.map(point => map.latLngToContainerPoint([point.latitude, point.longitude]));
         const forecastPixels = [];
         const markers = freezingData.status === 'forecast'
           ? points.map(point => ({point, forecast:true, future:point}))
-          : [...forecastPoints.filter(point => !currentLocations.has(locationKey(point)))
+          : [...visibleForecastPoints.filter(point => !currentLocations.has(locationKey(point)))
                .map(point => ({point, forecast:true, future:point})),
              ...points.map(point => ({point, forecast:false,
                future:forecastByLocation.get(locationKey(point))}))];
@@ -491,7 +494,9 @@ JS = r"""
             return;
           }
           caution.dataset.status = data.status;
-          const hasForecast = Array.isArray(data.forecast_points) && data.forecast_points.length > 0;
+          const currentLocations = new Set((data.points || []).map(point => `${point.latitude},${point.longitude}`));
+          const hasForecast = Array.isArray(data.forecast_points) && data.forecast_points.some(point =>
+            data.status !== 'current' || !currentLocations.has(`${point.latitude},${point.longitude}`));
           caution.dataset.fullLabel = data.status === 'current'
             ? (hasForecast ? '❄ Freezing now + forecast · ice possible' : '❄ Freezing air · ice possible')
             : data.status === 'recent'

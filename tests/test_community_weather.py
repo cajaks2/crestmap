@@ -74,7 +74,7 @@ def test_freezing_contours_keep_future_samples_with_recent_freezing():
     assert result['points'][0]['temperature_f'] == 30
     assert result['forecast_points'][0]['temperature_f'] == 28
     from community_weather_ui import JS
-    assert "renderFreezingRoads(forecastPoints, true)" in JS
+    assert "renderFreezingRoads(visibleForecastPoints, true)" in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6'" in JS
     assert "color:forecast ? '#f5fcff' : '#edfaff',weight:forecast ? 9 : 13" in JS
     assert "color:forecast ? '#83c7e5' : '#2e80b6',weight:forecast ? 4 : 7" in JS
@@ -230,6 +230,7 @@ def test_report_api_and_map_controls(tmp_path):
         assert '.leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper' in page.text
         assert "className:'freezing-sample-popup'" in page.text
         assert '.freezing-map-point.is-forecast' in page.text
+        assert "freezingData.status === 'current'" in page.text
         assert 'forecastPoints.filter(point => !currentLocations.has(locationKey(point)))' in page.text
         assert 'future:forecastByLocation.get(locationKey(point))' in page.text
         assert 'Forecast freeze: ${Math.round(future.temperature_f)}°F' in page.text

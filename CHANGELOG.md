@@ -11,6 +11,10 @@ development eras and do not imply that every intermediate version number shipped
 
 ## Unreleased
 
+### 0.1.381 - 2026-12-01
+
+- When modeled air is freezing now at a road sample, show only its current contour and popup reading at that location; keep forecast guidance for other road samples. No schema migration or reauthentication is required.
+
 ### 0.1.380 - 2026-12-01
 
 - Show one snowflake pin at a location with both current or recent freezing and forecast freezing, with both readings in its popup. Keep light pins for forecast-only locations and remove the cramped hover tooltip. No schema migration or reauthentication is required.
