@@ -53,11 +53,6 @@ CSS = """
     color:white;font:17px/1 system-ui}
   .freezing-map-point.is-forecast{width:24px;height:24px;background:#a9dcf0;
     box-shadow:0 0 0 2px #83c7e580,0 2px 6px #18202655;color:#20536b;font:15px/1 system-ui}
-  .leaflet-tooltip.freezing-sample-tooltip{position:absolute;box-sizing:border-box;max-width:min(220px,calc(100vw - 32px));
-    white-space:normal;overflow-wrap:break-word;padding:7px 10px;border:1px solid #80b2c7;
-    border-radius:8px;background:#f8fcff;box-shadow:0 3px 12px #20374455;
-    color:#1f4d61;font:700 12px/1.35 system-ui;pointer-events:none}
-  .leaflet-tooltip.freezing-sample-tooltip::before{display:none}
   .leaflet-popup.freezing-sample-popup{position:absolute}
   .leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper{box-sizing:border-box;
     width:min(240px,calc(100vw - 40px));padding:11px 30px 11px 12px;
@@ -66,6 +61,7 @@ CSS = """
   .leaflet-popup.freezing-sample-popup .leaflet-popup-content{margin:0;
     font:12px/1.4 system-ui;overflow-wrap:break-word}
   .leaflet-popup.freezing-sample-popup .leaflet-popup-content strong{font-size:13px}
+  .leaflet-popup.freezing-sample-popup .freezing-sample-reading{display:block;margin-top:5px}
   .leaflet-popup.freezing-sample-popup .leaflet-popup-close-button{position:absolute;top:5px;right:7px;
     width:24px;height:24px;color:#315b6d;font:22px/24px system-ui;text-align:center;text-decoration:none}
   .leaflet-popup.freezing-sample-popup .leaflet-popup-tip-container{display:none}
@@ -405,36 +401,39 @@ JS = r"""
           Number.isFinite(point.latitude) && Number.isFinite(point.longitude));
         renderFreezingRoads(forecastPoints, true);
         if (freezingData.status !== 'forecast') renderFreezingRoads(points);
-        const currentLocations = new Set(points.map(point => `${point.latitude},${point.longitude}`));
+        const locationKey = point => `${point.latitude},${point.longitude}`;
+        const currentLocations = new Set(points.map(locationKey));
+        const forecastByLocation = new Map(forecastPoints.map(point => [locationKey(point), point]));
+        const currentPixels = freezingData.status === 'forecast' ? []
+          : points.map(point => map.latLngToContainerPoint([point.latitude, point.longitude]));
         const forecastPixels = [];
         const markers = freezingData.status === 'forecast'
-          ? points.map(point => ({point, forecast:true}))
-          : [...forecastPoints.map(point => ({point, forecast:true})),
-             ...points.map(point => ({point, forecast:false}))];
-        for (const {point, forecast} of markers) {
+          ? points.map(point => ({point, forecast:true, future:point}))
+          : [...forecastPoints.filter(point => !currentLocations.has(locationKey(point)))
+               .map(point => ({point, forecast:true, future:point})),
+             ...points.map(point => ({point, forecast:false,
+               future:forecastByLocation.get(locationKey(point))}))];
+        for (const {point, forecast, future} of markers) {
           if (forecast) {
             const pixel = map.latLngToContainerPoint([point.latitude, point.longitude]);
-            if (forecastPixels.some(other => Math.hypot(pixel.x - other.x, pixel.y - other.y) < 56)) continue;
+            if ([...forecastPixels, ...currentPixels].some(other =>
+              Math.hypot(pixel.x - other.x, pixel.y - other.y) < 56)) continue;
             forecastPixels.push(pixel);
           }
-          const besideCurrent = forecast && freezingData.status !== 'forecast'
-            && currentLocations.has(`${point.latitude},${point.longitude}`);
           const icon = L.divIcon({className:'',
             html:`<span class="freezing-map-point${forecast ? ' is-forecast' : ''}" aria-hidden="true">❄</span>`,
             iconSize:forecast ? [24,24] : [28,28],
-            iconAnchor:forecast ? (besideCurrent ? [-4,0] : [12,12]) : [14,14]});
+            iconAnchor:forecast ? [12,12] : [14,14]});
           const marker = L.marker([point.latitude, point.longitude], {
-            icon, pane:'freezingPoints', title:`${point.name}: ${forecast ? 'forecast' : freezingData.status} freezing air`
+            icon, pane:'freezingPoints', title:forecast ? 'Forecast freezing air' : 'Freezing air'
           });
-          const timing = forecast ? 'Forecast at or below freezing'
-            : freezingData.status === 'recent' ? 'Recently at or below freezing'
-            : 'At or below freezing now';
-          marker.bindPopup(`<strong>${escape(point.name)}</strong><br>${timing}: ${Math.round(point.temperature_f)}°F`
-            + `${forecast || freezingData.status === 'recent' ? ` · ${escape(time(point.valid_at))}` : ''}`
+          const currentReading = forecast ? ''
+            : `<span class="freezing-sample-reading">${freezingData.status === 'recent' ? 'Recent freeze' : 'Freezing now'}: ${Math.round(point.temperature_f)}°F${freezingData.status === 'recent' ? ` · ${escape(time(point.valid_at))}` : ''}</span>`;
+          const forecastReading = future
+            ? `<span class="freezing-sample-reading">Forecast freeze: ${Math.round(future.temperature_f)}°F · ${escape(time(future.valid_at))}</span>` : '';
+          marker.bindPopup(`<strong>${escape(point.name)}</strong>${currentReading}${forecastReading}`
             + `<br><small>Modeled air temperature, not a pavement or ice reading.</small>`,
             {className:'freezing-sample-popup',maxWidth:240});
-          marker.bindTooltip(`${forecast ? 'Forecast · ' : ''}${escape(point.name)} · ${Math.round(point.temperature_f)}°F`,
-            {className:'freezing-sample-tooltip',direction:'top',offset:[0,-10]});
           freezingLayer.addLayer(marker);
         }
         if (!map.hasLayer(freezingLayer)) freezingLayer.addTo(map);

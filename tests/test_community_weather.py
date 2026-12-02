@@ -226,13 +226,13 @@ def test_report_api_and_map_controls(tmp_path):
         assert "map.createPane('freezingRoads').style.zIndex = '410'" in page.text
         assert "map.createPane('freezingPoints').style.zIndex = '435'" in page.text
         assert "pane:'freezingRoads',interactive:false" in page.text
-        assert '.leaflet-tooltip.freezing-sample-tooltip' in page.text
-        assert "className:'freezing-sample-tooltip'" in page.text
+        assert 'freezing-sample-tooltip' not in page.text
         assert '.leaflet-popup.freezing-sample-popup .leaflet-popup-content-wrapper' in page.text
         assert "className:'freezing-sample-popup'" in page.text
         assert '.freezing-map-point.is-forecast' in page.text
-        assert 'forecast ? (besideCurrent ? [-4,0] : [12,12]) : [14,14]' in page.text
-        assert "forecast ? 'Forecast at or below freezing'" in page.text
+        assert 'forecastPoints.filter(point => !currentLocations.has(locationKey(point)))' in page.text
+        assert 'future:forecastByLocation.get(locationKey(point))' in page.text
+        assert 'Forecast freeze: ${Math.round(future.temperature_f)}°F' in page.text
         response = client.post('/api/v1/road-reports', json=payload())
         assert response.status_code == 201, response.text
         report_id = response.json()['id']
